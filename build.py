@@ -651,7 +651,7 @@ def curve(sim, d):
     out += f'<path d="{path("poche")}" fill="none" stroke="{C["blue"]}" stroke-width="2.2" stroke-linejoin="round"/>'
     tstep = 5 if last <= 50 else 10
     for y in [1] + list(range(tstep, last + 1, tstep)):
-        out += f'<text x="{X(y):.1f}" y="{H-8}" text-anchor="middle" fill="{C["muted"]}" font-size="10.5" font-family="Inter">{y}</text>'
+        out += f'<text x="{X(y):.1f}" y="{H-8}" text-anchor="middle" fill="{C["muted"]}" font-size="10.5" font-family="Inter">{y}\u00a0{"an" if y == 1 else "ans"}</text>'
     out += f'<text x="{X(last)-6:.1f}" y="{Y(ser[last]["total"])-10:.1f}" text-anchor="end" fill="{C["tan"]}" font-size="11" font-weight="600" font-family="Inter">Patrimoine estimé</text>'
     py = Y(ser[last]["poche"])
     ly = py + 22 if (base - py) > 40 else py - 9
