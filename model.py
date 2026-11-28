@@ -18,7 +18,8 @@ def prepare(c, version=None):
     per["taux_eco"] = eco1 / (per["initial"] + 12 * per["mensuel"]) if eco1 else c.get("leviers", {}).get("tmi", 0)
     h = {**HYP_DEFAUT, **c.get("hypotheses", {})}
     d = {
-        "client": {"prenom": " et ".join(c["client"]["prenoms"]), "nom": c["client"]["nom"], "registre": c["client"]["registre"]},
+        "client": {"prenom": " et ".join(c["client"]["prenoms"]), "nom": c["client"]["nom"], "registre": c["client"]["registre"], "civilite": c["client"]["civilite"]},
+        "titre": c["titre"],
         "date_rdv": f"{j} {MOIS_FR[m - 1]} {y}",
         "passe": c["rdv"].get("passe", "brouillon"),
         "fictif": c.get("fictif", False),                     # exemples et tests uniquement

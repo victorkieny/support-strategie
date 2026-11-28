@@ -5,7 +5,8 @@
   "prenoms": [
    "Alex"
   ],
-  "nom": "Alex Martin"
+  "nom": "Alex Martin",
+  "civilite": "M."
  },
  "rdv": {
   "date": "2026-11-19",
@@ -92,5 +93,9 @@
   "fiscalite_comptant": 0.2,
   "scpi_reval": 0.005,
   "loyers_taux_simu": 0.055
- }
+ },
+ "titre": [
+  "Alex, des revenus qui complètent le tien,",
+  "et une retraite préparée dès maintenant."
+ ]
 }
