@@ -4,7 +4,7 @@ import argparse, datetime, json, os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TMI_VALIDES = (0, 0.11, 0.30, 0.41, 0.45)       # barème de l'IR : à vérifier chaque année
-MOTS_INTERDITS = [r"\bnous\b", r"\bsocle\b", r"\bscénarios?\b", r"\bindépendant", r"\bProdémial"]
+MOTS_INTERDITS = [r"\bnous\b", r"\bsocle\b", r"\bscénarios?\b", r"\bindépendant", r"\bProdémial", r"\bde ta poche"]
 
 
 def valider(c):
