@@ -28,6 +28,8 @@ def prepare(c, version=None):
         "objectifs": c["objectifs"],
         "financement": fi["retenu"],
         "docs_fournis": c.get("docs_fournis", []),
+        "mensuel_texte": c.get("mise_en_place", {}).get("mensuel_texte"),   # texte libre sous « Versement mensuel » (page 1), remplace la phrase par défaut
+        "deja_souscrit": c.get("mise_en_place", {}).get("deja_souscrit"),   # None ou {"montant": ..., "date": ...} : souscriptions faites, étape finale « versements programmés »
         "logement": {"statut": fi.get("logement", "locataire"), "par": fi.get("heberge_par", "la personne qui t’héberge")},   # locataire | heberge
         "pertinence": fi.get("pertinence", {}),
         "horizons": tuple(c.get("horizons", (10, 20, 30))),
@@ -45,7 +47,9 @@ def prepare(c, version=None):
     d["has_sd"] = (c["scpi"]["initial"] + c["scpi"]["mensuel"]) > 0         # SCPI en direct (sinon : aucune mention de la SCPI en direct)
     # loyers de la SCPI en direct réinvestis (choix du client, demandé avant chaque dossier) : jamais de valeur par défaut, cf. gen.py
     d["reinv"] = bool(c["scpi"].get("reinvestir_loyers")) and d["has_sd"]
-    d["page_effort"] = d["has_per"] or d["has_sd"] or fi["retenu"]
+    # sans versement mensuel ni financement, il n'y a pas d'effort mensuel à montrer : page absente (division par zéro sinon)
+    prog_mensuel = c["av"]["mensuel"] + c["scpi"]["mensuel"] + per["mensuel"]
+    d["page_effort"] = (d["has_per"] or d["has_sd"] or fi["retenu"]) and (prog_mensuel > 0 or fi["retenu"])
     f = d["fin"]
     if f is None:                                             # variante sans financement : aucun calcul de financement
         return d

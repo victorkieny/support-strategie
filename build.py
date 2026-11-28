@@ -136,7 +136,7 @@ def page1(d):
     L = d["leviers"]
     hp = d.get("has_per", True)
     hf = bool(d.get("financement"))
-    imp_lev = lev(C['blue'], 'Impôt sur le revenu', eur(L['impot_annee']), f"L’impôt que tu devrais payer en {L['annee_impot']} sur tes revenus {L['annee_impot'] - 1}. L’objectif : en rediriger une partie vers ta poche, au service de tes propres intérêts.") if hp else ""
+    imp_lev = lev(C['blue'], 'Impôt sur le revenu', eur(L['impot_annee']), f"L’impôt que tu devrais payer en {L['annee_impot']} sur tes revenus {int(L['annee_impot']) - 1}. L’objectif : en rediriger une partie dans ta poche, au service de tes propres intérêts.") if hp else ""
     n_lev = 2 + (1 if hp else 0) + (1 if hf else 0)       # versement initial, versement mensuel, + impôt (PER), + capacité de financement
     ini = d['av']['initial'] + d['scpi']['initial'] + d['per']['initial'] + (d['fin']['apport'] if hf else 0)
     mens = prog + (d['fin']['effort'] if hf else 0)
@@ -144,6 +144,8 @@ def page1(d):
     ori_txt = ori[0] if len(ori) == 1 else ", ".join(ori[:-1]) + " et " + ori[-1]
     ini_sub = f"Ce que tu peux investir dès le départ, prélevé sur {ori_txt}."
     mens_sub = f"Investi chaque mois de façon automatique, dont {num(d['fin']['effort'])}&nbsp;€ pour le financement." if hf else "Investi chaque mois de façon automatique."
+    if d.get("mensuel_texte"):
+        mens_sub = d["mensuel_texte"]
     cap_lev = (lev(C['lev'], 'Capacité de financement', '<span style="position:relative;display:inline-block"><span style="position:absolute;top:-11px;left:1px;font-size:10px;letter-spacing:.04em;font-family:Inter,sans-serif;color:var(--text)">jusqu’à</span>' + eur(L['capacite_mensualite']) + '<span style="font-size:14px;letter-spacing:.02em">/mois</span></span>', 'Jusqu’où tu peux aller chaque mois. À toi de choisir, dans la limite de cette mensualité, ce que tu consacres au levier du financement.')) if hf else ""
     inner = f"""
 <div class="eyebrow">Stratégie patrimoniale</div>
@@ -196,7 +198,7 @@ def page2(d):
     cl, cr = 175, 523          # centres des deux blocs (épargne de précaution / épargne à investir)
     boxes = f"""
 <div class="nb" style="left:249px;top:0;width:200px;height:68px;background:var(--text);color:#2a251f"><div class="a" style="font-size:23px">{eur(tot)}</div><div class="c" style="font-size:9px;letter-spacing:.14em;text-transform:uppercase;font-weight:600">ton épargne</div></div>
-<div class="nb" style="left:{cl-135}px;top:150px;width:270px;height:96px;background:var(--card);border:1.5px solid {C['prec']}"><div class="a" style="color:{C['prec']}">{eur(prec)}</div><div class="b" style="color:{C['prec']}">Épargne de précaution</div><div class="c">{lab}, pour les imprévus, vacances et envies à court terme</div></div>
+<div class="nb" style="left:{cl-135}px;top:150px;width:270px;height:96px;background:var(--card);border:1.5px solid {C['prec']}"><div class="a" style="color:{C['prec']}">{eur(prec)}</div><div class="b" style="color:{C['prec']}">Épargne de précaution</div><div class="c">{s["precaution"].get("texte") or (lab + ", pour les imprévus, vacances et envies à court terme")}</div></div>
 <div class="nb" style="left:{cr-135}px;top:150px;width:270px;height:96px;background:rgba(180,152,104,.16);border:1.5px solid {C['gold']}"><div class="a" style="color:{C['gold']}">{eur(inv)}</div><div class="b" style="color:{C['gold']}">Épargne à investir</div><div class="c">{env_txt}</div></div>
 """
     hsd = d["has_sd"]
@@ -274,14 +276,16 @@ def page3(d):
     tmi = int(d["leviers"].get("tmi", 0) * 100)
     f = d["fin"]
     hf = bool(f)
+    md = bool(d.get("mensuel_texte"))        # versements mensuels encore à définir (champ client) : pas de « + 0 €/mois », « à définir » dans le tableau
+    _mois = lambda m: "" if (md and not m) else f" + {num(m)}\u00a0€/mois"
     cards = [
-        (C["gold"], "Capitalisante", "Assurance-vie", f"{eur(d['av']['initial'])} + {num(d['av']['mensuel'])}\u00a0€/mois",
+        (C["gold"], "Capitalisante", "Assurance-vie", f"{eur(d['av']['initial'])}{_mois(d['av']['mensuel'])}",
          "Rentabiliser ton capital, tout en le gardant disponible.",
          "Unités de compte : le capital n’est pas garanti."),
-        (C["sage"], "Distribuante", "SCPI en direct", f"{eur(d['scpi']['initial'])} + {num(d['scpi']['mensuel'])}\u00a0€/mois",
+        (C["sage"], "Distribuante", "SCPI en direct", f"{eur(d['scpi']['initial'])}{_mois(d['scpi']['mensuel'])}",
          ("Maximiser ton futur complément de revenus passifs en réinvestissant les loyers perçus chaque mois." if d["reinv"] else "Créer un complément de revenus passifs, grâce aux loyers perçus chaque mois."),
          "Loyers non garantis ; placement long terme, peu liquide."),
-        (C["blue"], "Économie d’impôt", "PER", f"{eur(d['per']['initial'])} + {num(d['per']['mensuel'])}\u00a0€/mois",
+        (C["blue"], "Économie d’impôt", "PER", f"{eur(d['per']['initial'])}{_mois(d['per']['mensuel'])}",
          f"Transformer ton impôt sur le revenu en un avantage&nbsp;: profiter d’une rentabilité instantanée de {tmi} %.",
          "Bloqué jusqu’à la retraite (cas de déblocage prévus) ; imposé à la sortie."),
     ]
@@ -321,8 +325,9 @@ def page3(d):
     if not d["has_sd"]:
         rows = [r for r in rows if r[0] != "SCPI en direct"]
     ti, tm = sum(r[2] for r in rows), sum(r[3] for r in rows)
-    trs = "".join(f'<tr><td><span class="dc" style="background:{c}"></span>{n}</td><td>{eur(i)}</td><td>{eur(m)}</td></tr>' for n, c, i, m in rows)
-    trs += f'<tr class="tot"><td>Total</td><td>{eur(ti)}</td><td>{eur(tm)}</td></tr>'
+    _m = lambda m: "à définir" if (md and not m) else eur(m)
+    trs = "".join(f'<tr><td><span class="dc" style="background:{c}"></span>{n}</td><td>{eur(i)}</td><td>{_m(m)}</td></tr>' for n, c, i, m in rows)
+    trs += f'<tr class="tot"><td>Total</td><td>{eur(ti)}</td><td>{_m(tm)}</td></tr>'
     note3 = (f"""  <div class="note" style="margin:10px 0 6px">Pour la SCPI en financement&nbsp;:
 <ul style="margin:5px 0 0;padding-left:14px;list-style:disc;font-size:9px;line-height:1.45;color:var(--muted)">
 <li class="note" style="margin-bottom:5px">Le montant mensuel est ta participation au financement au départ, qui pourra diminuer d’année en année du fait de la revalorisation des parts de SCPI financées.</li>
@@ -801,7 +806,8 @@ def page7(d):
     hp = d.get("has_per", True)
     # frise toujours centrée sur la page : la validation et la dernière souscription sont à égale distance des bords,
     # les étapes intermédiaires sont réparties à intervalles réguliers (3 ou 4 étapes selon le PER)
-    n_et = max(1 + int(d["has_sd"]) + int(hp) + 1, 3 if hf else 2)
+    ds = d.get("deja_souscrit") if not hf else None
+    n_et = max(1 + int(d["has_sd"]) + int(hp) + 1, 3 if hf else 2) + (1 if ds else 0)
     marge = 78
     px = [marge + k * (W - 2 * marge) / (n_et - 1) for k in range(n_et)]
     x1, xa = px[0], px[1:]
@@ -810,19 +816,27 @@ def page7(d):
     if hp:
         top.append((C["blue"], "PER", f"{eur(d['per']['initial'])}<br>+ {num(d['per']['mensuel'])}\u00a0€/mois<br><b style='color:{C['blue']}'>avant le 31/12</b>"))
     top.append((C["gold"], "Assurance-vie", f"{eur(d['av']['initial'])}<br>+ {num(d['av']['mensuel'])}\u00a0€/mois"))
+    if ds:    # souscriptions déjà faites : mention « Signé » sous chaque enveloppe
+        top = [(c_, t1_, t2_.replace("<br>+ 0\u00a0€/mois", "") + f"<br><b style='color:#86a08a'>✓ Signé</b>") for c_, t1_, t2_ in top]
+    n_top = len(top)
     for i_t, (col_t, t1_t, t2_t) in enumerate(top):
         nodes.append((xa[i_t], 40, 2 + i_t, col_t, t1_t, t2_t))
+    if ds:    # étape finale : mise en place des versements programmés
+        nodes.append((xa[n_top], 40, 2 + n_top, C["tan"], "Versements programmés", f"{ds.get('montant', 'montants à définir')}<br><b style='color:{C['tan']}'>{ds.get('date', '')}</b>"))
     if hf:
         nodes.append((xa[0], 196, 2, C["lev"], "Étude du financement", "étude personnalisée,<br>sans engagement"))
         nodes.append((xa[1], 196, 3, C["lev"], "SCPI en financement", f"{eur(f['emprunte'])} financés<br>si l’étude est retenue"))
     H7 = 268 if hf else 120
     svg = f'<svg style="position:absolute;left:0;top:0" width="{W}" height="{H7}" viewBox="0 0 {W} {H7}"><defs><marker id="ah7" markerWidth="9" markerHeight="9" refX="6" refY="4.5" orient="auto"><path d="M1 1 L7 4.5 L1 8" fill="none" stroke="{C["gold"]}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>'
     svg += f'<path d="M{xa[0]} 40 H{xa[len(top) - 1]}" stroke="{C["line"]}" stroke-width="3"/>'
+    if ds:    # trait doré (sans flèche) de la validation à la dernière souscription, puis flèche vers la mise en place des versements
+        svg += f'<path d="M{x1:g} 40 H{xa[len(top) - 1]:g}" stroke="{C["gold"]}" stroke-width="1.8"/>'
+        svg += f'<path d="M{xa[len(top) - 1]+20:g} 40 H{xa[len(top)]-22:g}" fill="none" stroke="{C["gold"]}" stroke-width="1.6" marker-end="url(#ah7)"/>'
     if hf:
         svg += f'<path d="M{xa[0]} 196 H{xa[1]}" stroke="{C["line"]}" stroke-width="3"/>'
         svg += f'<path d="M{x1+18:g} 118 C{x1+82:g} 118 {x1+92:g} 40 {xa[0]-20:g} 40" fill="none" stroke="{C["gold"]}" stroke-width="1.6" marker-end="url(#ah7)"/>'
         svg += f'<path d="M{x1+18:g} 118 C{x1+82:g} 118 {x1+92:g} 196 {xa[0]-20:g} 196" fill="none" stroke="{C["gold"]}" stroke-width="1.6" marker-end="url(#ah7)"/>'
-    else:                                                     # une seule flèche : de la validation vers la ligne des souscriptions
+    elif not ds:                                              # une seule flèche : de la validation vers la ligne des souscriptions
         svg += f'<path d="M{x1+20:g} 40 H{xa[0]-22:g}" fill="none" stroke="{C["gold"]}" stroke-width="1.6" marker-end="url(#ah7)"/>'
     for x, y, n, col, t1, t2 in nodes:
         svg += f'<circle cx="{x}" cy="{y}" r="17" fill="{col}"/><text x="{x}" y="{y+5}" text-anchor="middle" fill="#2a251f" font-size="14" font-weight="700" font-family="Bodoni Moda">{n}</text>'
@@ -856,9 +870,11 @@ def page7(d):
     sav = "".join(f'<p style="margin-top:{0 if k == 0 else 6}px;font-size:9.5px;line-height:1.5">' + (f'<b style="color:var(--tan);font-weight:600">{t} · </b>' if t else '') + f'{x}</p>' for k, (t, x) in enumerate(sav_items))
     stcol = {"À fournir": "var(--gold)", "À signer": "var(--blue)", "Reçu": "#86a08a"}
     docs_html = "".join(f'<tr><td style="padding:3.5px 14px 3.5px 0;border-top:1px solid rgba(255,255,255,.08);font-size:10.5px">{a}</td><td style="padding:3.5px 0;border-top:1px solid rgba(255,255,255,.08);font-size:10px;font-weight:600;white-space:nowrap;color:{stcol[b]}">{"✓ " if b == "Reçu" else ""}{b}</td></tr>' for a, b in docs_rows(d))
+    lead7 = ("Les versements initiaux sont lancés. Prochaine étape, les versements programmés mensuels." if ds
+             else f"Tout commence par ta validation de la stratégie, puis viennent les souscriptions{lead_fin}.{per_lead}")
     inner = f"""
 <h2 style="font-size:41px;line-height:1.04;text-wrap:balance">Les prochaines étapes, dans l’ordre.</h2>
-<p class="lead">Tout commence par ta validation de la stratégie, puis viennent les souscriptions{lead_fin}.{per_lead}</p>
+<p class="lead">{lead7}</p>
 <div class="rule"></div>
 <div style="margin-top:18px">{frise}</div>
 <div class="card" style="margin-top:34px;padding:14px 20px"><div class="lbl" style="color:var(--gold)">À préparer</div><table style="margin-top:6px;width:100%"><tr><td class="lbl" style="font-size:8.5px;padding-bottom:4px">Document</td><td class="lbl" style="font-size:8.5px;padding-bottom:4px;width:1%;white-space:nowrap">Statut</td></tr>{docs_html}</table></div>
