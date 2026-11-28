@@ -53,6 +53,9 @@ def valider(c):
     has_per = c["per"]["initial"] + c["per"]["mensuel"] > 0
     if (has_per or "tmi" in L) and L.get("tmi") not in TMI_VALIDES:
         E.append(f"TMI {L.get('tmi')} hors barème {TMI_VALIDES}")
+    for o in c.get("objectifs", []):
+        if re.search(r"imp[ôo]t\s+20\d\d", o, re.I):
+            W.append(f"objectif « {o} » : écrire « impôt sur tes revenus AAAA » (l'année est celle des revenus, pas celle du paiement)")
     if has_per and "impot_annee" not in L:
         E.append("leviers.impot_annee requis dès qu'il y a un PER")
     if c.get("hypotheses", {}).get("scpi_brut", 0.055) != 0.055:

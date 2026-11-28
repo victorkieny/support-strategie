@@ -128,7 +128,7 @@ def page1(d):
     L = d["leviers"]
     hp = d.get("has_per", True)
     hf = bool(d.get("financement"))
-    imp_lev = lev(C['blue'], 'Impôt sur le revenu', eur(L['impot_annee']), f"L’impôt que tu devrais payer en {L['annee_impot']}. L’objectif : en rediriger une partie vers ta poche, au service de tes propres intérêts.") if hp else ""
+    imp_lev = lev(C['blue'], 'Impôt sur le revenu', eur(L['impot_annee']), f"L’impôt que tu devrais payer en {L['annee_impot']} sur tes revenus {L['annee_impot'] - 1}. L’objectif : en rediriger une partie vers ta poche, au service de tes propres intérêts.") if hp else ""
     n_lev = 2 + (1 if hp else 0) + (1 if hf else 0)       # versement initial, versement mensuel, + impôt (PER), + capacité de financement
     ini = d['av']['initial'] + d['scpi']['initial'] + d['per']['initial'] + (d['fin']['apport'] if hf else 0)
     mens = prog + (d['fin']['effort'] if hf else 0)
