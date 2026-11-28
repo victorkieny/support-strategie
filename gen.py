@@ -13,8 +13,6 @@ def valider(c):
     cl, fi = c["client"], c["financement"]
     if cl["registre"] not in ("tu", "vous", "couple"):
         E.append("registre : tu, vous ou couple")
-    if cl.get("civilite") not in ("M.", "Mme"):
-        E.append("client.civilite requise : « M. » ou « Mme » (nom du fichier PDF) ; à demander, jamais à déduire du prénom")
     tit = c.get("titre")
     if tit is not None and not (isinstance(tit, list) and 1 <= len(tit) <= 2 and all(isinstance(x, str) and 8 <= len(x.strip()) <= 42 for x in tit)):
         E.append("titre : liste de 1 ou 2 lignes (8 à 42 caractères chacune), ou champ absent pour garder le titre par défaut")
@@ -119,8 +117,9 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     html = build.build(d, os.path.join(HERE, "out", "maquette.html"))
     subprocess.run([sys.executable, os.path.join(HERE, "render.py")], check=True, capture_output=True)
-    nom = re.sub(r'[\\/:*?"<>|]+', " ", c["client"]["nom"]).strip()
-    pdf = os.path.join(a.out, f"Strategie patrimoniale - {c['client']['civilite']} {nom}.pdf")
+    def propre(t): return re.sub(r'[\\/:*?"<>|]+', " ", t).strip()
+    jour = a.version or datetime.date.today().isoformat()      # même date que le pied de page « Version du … »
+    pdf = os.path.join(a.out, f"Strategie patrimoniale - {propre(c['client']['nom'])} - {jour}.pdf")
     os.replace(os.path.join(HERE, "out", "Strategie_patrimoniale_maquette.pdf"), pdf)
     E2, W2 = controles_pdf(pdf, d, c["financement"]["retenu"])
     for w in W2: print("  ! " + w)
