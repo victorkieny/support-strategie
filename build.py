@@ -621,7 +621,7 @@ def chart5(sim, d):
         yy = 34 + i * 30
         out += f'<rect x="{lx}" y="{yy}" width="11" height="11" rx="2" fill="{col}"/>' + t(lx + 19, yy + 9.5, n, C["text"], 11, 600, "start")
     yy = 34 + len(items) * 30
-    out += f'<line x1="{lx}" y1="{yy+5}" x2="{lx+11}" y2="{yy+5}" stroke="{C["text"]}" stroke-width="1.6" stroke-dasharray="4 2"/>' + t(lx + 19, yy + 9.5, "De ta poche", C["text"], 11, 600, "start")
+    out += f'<line x1="{lx}" y1="{yy+5}" x2="{lx+11}" y2="{yy+5}" stroke="{C["text"]}" stroke-width="1.6" stroke-dasharray="4 2"/>' + t(lx + 19, yy + 9.5, "Effort réel cumulé", C["text"], 11, 600, "start")
     return f'<svg width="{W}" height="{base+10}" viewBox="0 20 {W} {base+10}">{out}</svg>'
 
 
@@ -655,7 +655,7 @@ def curve(sim, d):
     out += f'<text x="{X(last)-6:.1f}" y="{Y(ser[last]["total"])-10:.1f}" text-anchor="end" fill="{C["tan"]}" font-size="11" font-weight="600" font-family="Inter">Patrimoine estimé</text>'
     py = Y(ser[last]["poche"])
     ly = py + 22 if (base - py) > 40 else py - 9
-    out += f'<text x="{X(last)-6:.1f}" y="{ly:.1f}" text-anchor="end" fill="{C["blue"]}" font-size="11" font-weight="600" font-family="Inter">De ta poche</text>'
+    out += f'<text x="{X(last)-6:.1f}" y="{ly:.1f}" text-anchor="end" fill="{C["blue"]}" font-size="11" font-weight="600" font-family="Inter">Effort réel cumulé</text>'
     return f'<svg width="{W}" height="{H+6}" viewBox="0 0 {W} {H+6}">{out}</svg>'
 
 
@@ -677,7 +677,7 @@ def page5(d):
     num_st = "font-family:'Bodoni Moda',serif;font-size:32px;margin-top:5px;line-height:1.05"
     kpi = f"""<div style="display:grid;grid-template-columns:1fr 1fr 1fr;border:1px solid var(--line);border-radius:14px;background:linear-gradient(90deg,#34414f 0%,#3b3a36 55%,#5a4c34 100%);padding:13px 0;box-shadow:0 2px 14px rgba(0,0,0,.25)">
   <div style="padding:0 6px 0 22px"><div class="lbl" style="color:#d6c3a0">Patrimoine estimé à {hzs[-1]} ans</div><div style="{num_st}">{eur(round(sl['total'],-3))}</div></div>
-  <div style="padding:0 6px 0 22px;border-left:1px solid rgba(255,255,255,.16)"><div class="lbl" style="color:#a9bdd4">De ta poche</div><div style="{num_st}">{eur(round(sl['poche'],-3))}</div></div>
+  <div style="padding:0 6px 0 22px;border-left:1px solid rgba(255,255,255,.16)"><div class="lbl" style="color:#a9bdd4">Ton effort réel cumulé</div><div style="{num_st}">{eur(round(sl['poche'],-3))}</div></div>
   <div style="padding:0 6px 0 22px;border-left:1px solid rgba(255,255,255,.16)"><div class="lbl" style="color:#e0c892">Écart</div><div style="{num_st};color:#e8d3a2">+{eur(round(sl['total'],-3) - round(sl['poche'],-3))}</div></div>
 </div>"""
     inner = f"""
@@ -686,7 +686,7 @@ def page5(d):
 <div class="rule"></div>
 <div style="width:620px;margin:30px auto 0">{kpi}
 <div style="margin-top:20px">{chart5(sim, d)}</div>
-<div style="margin-top:26px"><div class="lbl" style="margin-bottom:6px;font-size:11px">Évolution de <span style="color:var(--tan)">ton patrimoine</span> et de ce que tu mets <span style="color:var(--blue)">de ta poche</span>&nbsp;:</div>{curve(sim, d)}</div></div>
+<div style="margin-top:26px"><div class="lbl" style="margin-bottom:6px;font-size:11px">Évolution de <span style="color:var(--tan)">ton patrimoine</span> et de <span style="color:var(--blue)">ton effort réel cumulé</span>&nbsp;:</div>{curve(sim, d)}</div></div>
 {note5}
 """
     return shell(5, 2, inner, d)
