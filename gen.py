@@ -16,8 +16,8 @@ def valider(c):
     if cl.get("civilite") not in ("M.", "Mme"):
         E.append("client.civilite requise : « M. » ou « Mme » (nom du fichier PDF) ; à demander, jamais à déduire du prénom")
     tit = c.get("titre")
-    if not (isinstance(tit, list) and 1 <= len(tit) <= 2 and all(isinstance(x, str) and 8 <= len(x.strip()) <= 42 for x in tit)):
-        E.append("titre requis : liste de 1 ou 2 lignes (8 à 42 caractères chacune), personnalisée d'après le projet et les mots du client, validée par Victor (QCM) ; jamais un titre générique")
+    if tit is not None and not (isinstance(tit, list) and 1 <= len(tit) <= 2 and all(isinstance(x, str) and 8 <= len(x.strip()) <= 42 for x in tit)):
+        E.append("titre : liste de 1 ou 2 lignes (8 à 42 caractères chacune), ou champ absent pour garder le titre par défaut")
     if len(cl["prenoms"]) != (2 if cl["registre"] == "couple" else 1):
         E.append("prénoms : 2 pour un couple, 1 sinon")
     try:

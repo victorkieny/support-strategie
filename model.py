@@ -19,7 +19,7 @@ def prepare(c, version=None):
     h = {**HYP_DEFAUT, **c.get("hypotheses", {})}
     d = {
         "client": {"prenom": " et ".join(c["client"]["prenoms"]), "nom": c["client"]["nom"], "registre": c["client"]["registre"], "civilite": c["client"]["civilite"]},
-        "titre": c["titre"],
+        "titre": c.get("titre"),
         "date_rdv": f"{j} {MOIS_FR[m - 1]} {y}",
         "passe": c["rdv"].get("passe", "brouillon"),
         "fictif": c.get("fictif", False),                     # exemples et tests uniquement

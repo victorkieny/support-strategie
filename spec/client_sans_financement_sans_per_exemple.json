@@ -73,9 +73,5 @@
   "fiscalite_comptant": 0.2,
   "scpi_reval": 0.005,
   "loyers_taux_simu": 0.055
- },
- "titre": [
-  "Sacha, ton épargne qui travaille,",
-  "sans jamais te bloquer."
- ]
+ }
 }

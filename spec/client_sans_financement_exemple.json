@@ -86,9 +86,5 @@
   "fiscalite_comptant": 0.2,
   "scpi_reval": 0.005,
   "loyers_taux_simu": 0.055
- },
- "titre": [
-  "Dominique, moins d’impôt aujourd’hui,",
-  "plus de revenus demain."
- ]
+ }
 }

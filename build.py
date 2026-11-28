@@ -139,7 +139,7 @@ def page1(d):
     cap_lev = (lev(C['lev'], 'Capacité de financement', '<span style="position:relative;display:inline-block"><span style="position:absolute;top:-11px;left:1px;font-size:10px;letter-spacing:.04em;font-family:Inter,sans-serif;color:var(--text)">jusqu’à</span>' + eur(L['capacite_mensualite']) + '<span style="font-size:14px;letter-spacing:.02em">/mois</span></span>', 'Jusqu’où tu peux aller chaque mois. À toi de choisir, dans la limite de cette mensualité, ce que tu consacres au levier du financement.')) if hf else ""
     inner = f"""
 <div class="eyebrow">Stratégie patrimoniale</div>
-<h1 data-fit style="font-size:41px;white-space:nowrap">{titre_html(d['titre'])}</h1>
+<h1 data-fit style="font-size:41px;white-space:nowrap">{titre_html(d['titre']) if d['titre'] else d['client']['prenom'] + '&nbsp;: ce que tu as, ce que tu veux,<br>et comment y arriver.'}</h1>
 <p class="lead">Ce qui a été défini lors de notre rendez-vous du {d['date_rdv']}, et ce que cela donne dans le temps.</p>
 <div class="rule"></div>
 
