@@ -50,8 +50,12 @@ p,li{font-size:11px;line-height:1.52;color:rgba(241,238,231,.8)}
 .sbar div{border-radius:8px}
 .cols3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
 .cols4{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:11px}
-.darrow{display:flex;align-items:center;justify-content:center;gap:10px;height:62px}
-.darrow span{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);font-weight:600}
+.darrow{display:flex;align-items:center;justify-content:center;gap:14px;height:62px}
+.darrow .dpill{display:flex;align-items:center;gap:10px}
+.darrow .dpill span{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);font-weight:600}
+.darrow .hl{flex:1;height:1px}
+.darrow .hl.l{background:linear-gradient(90deg,rgba(180,152,104,0),rgba(180,152,104,.55))}
+.darrow .hl.r{background:linear-gradient(90deg,rgba(180,152,104,.55),rgba(180,152,104,0))}
 .obj{display:grid;grid-template-columns:1fr 1fr;gap:12px 30px}
 .obj li{list-style:none;padding:13px 16px 13px 28px;position:relative;font-size:13px;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:12px}
 .obj li:before{content:'';position:absolute;left:13px;top:19px;width:5px;height:5px;border-radius:50%;background:var(--gold)}
@@ -101,7 +105,11 @@ def shell(idx, nav_on, inner, d, total=None):
 
 
 def arrow_down(label=""):
-    return f"""<div class="darrow"><svg width="22" height="30" viewBox="0 0 22 30"><path d="M11 0 V22" stroke="{C['gold']}" stroke-width="1.6" fill="none"/><path d="M4 17 L11 26 L18 17" stroke="{C['gold']}" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>{label}</span></div>"""
+    """Séparateur de la page 1 : filets dorés dégradés de part et d'autre d'une pastille (chevron dans un cercle + libellé)."""
+    g = C['gold']
+    chev = (f'<svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="none" stroke="{g}" stroke-width="1"/>'
+            f'<path d="M6.2 8.4 L10 12.4 L13.8 8.4" stroke="{g}" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>')
+    return f'<div class="darrow"><i class="hl l"></i><span class="dpill">{chev}<span>{label}</span></span><i class="hl r"></i></div>'
 
 
 # ------------------------------------------------------------------ page 1
