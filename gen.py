@@ -27,6 +27,10 @@ def valider(c):
     ini = c["av"]["initial"] + c["scpi"]["initial"] + c["per"]["initial"] + (fi.get("apport", 750) if fi["retenu"] else 0)
     if ini != c["situation"]["investir"]:
         E.append(f"AV + SCPI + PER (initiaux)" + (" + apport" if fi["retenu"] else "") + f" = {ini} € ≠ épargne à investir {c['situation']['investir']} €")
+    if c.get("page_relais") is not None and not isinstance(c["page_relais"], bool):
+        E.append("page_relais : true ou false (page « Quand tes loyers prennent le relais », optionnelle)")
+    if c.get("page_relais") is True and not fi["retenu"]:
+        E.append("page_relais exige un financement retenu : la page compare les loyers à la mensualité du financement")
     rl = c["scpi"].get("reinvestir_loyers")
     if (c["scpi"]["initial"] + c["scpi"]["mensuel"]) > 0 and not (isinstance(rl, bool) or rl == "apres_autofinancement"):
         E.append("scpi.reinvestir_loyers (true, false ou \"apres_autofinancement\") requis dès qu'il y a une SCPI en direct : le client réinvestit-il ses loyers ? À demander (QCM), jamais à déduire")
@@ -92,7 +96,7 @@ def valider(c):
 def controles_pdf(pdf, d, retenu):
     E, W = [], []
     n = int(re.search(r"Pages:\s+(\d+)", subprocess.run(["pdfinfo", pdf], capture_output=True, text=True).stdout).group(1))
-    attendu = 6 + (1 if retenu else 0) + (1 if d["page_effort"] else 0)     # 6 pages de base + financement + effort réel
+    attendu = 6 + (1 if retenu else 0) + (1 if d["page_effort"] else 0) + (1 if d.get("page_relais") else 0)     # 6 pages de base + financement + effort réel + relais
     if n != attendu:
         E.append(f"{n} pages au lieu de {attendu}")
     txt = subprocess.run(["pdftotext", "-layout", pdf, "-"], capture_output=True, text=True).stdout

@@ -2,7 +2,7 @@
 Les calculs viennent des simulateurs de Victor (JavaScript exécuté tel quel, cf. engine.py)."""
 import datetime, json, os
 
-from engine import run_financement, run_direct_apres_equilibre
+from engine import run_financement, run_direct_apres_equilibre, run_direct_leg
 
 MOIS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
 HYP_DEFAUT = {"taux_av_per": 0.055, "scpi_brut": 0.055, "fiscalite_comptant": 0.20, "scpi_reval": 0.005, "loyers_taux_simu": 0.055}
@@ -52,6 +52,8 @@ def prepare(c, version=None):
     d["av_exist"] = ({"detail": ae["detail"], "total": sum(p["montant"] for p in ae["detail"])} if ae else None)
     d["av_cache"] = bool(ae) and (c["av"]["initial"] + c["av"]["mensuel"]) == 0
     d["has_sd"] = (c["scpi"]["initial"] + c["scpi"]["mensuel"]) > 0         # SCPI en direct (sinon : aucune mention de la SCPI en direct)
+    # page « relais » (optionnelle, financement retenu seulement) : à partir de quand les loyers couvrent la mensualité du financement
+    d["page_relais"] = bool(c.get("page_relais")) and fi["retenu"]
     # loyers de la SCPI en direct réinvestis (choix du client, demandé avant chaque dossier) : jamais de valeur par défaut, cf. gen.py
     # scpi.reinvestir_loyers : true (tout réinvestir), false (rien), ou "apres_autofinancement" (loyers perçus tant que le financement n'est pas
     # couvert, puis les versements suivants réinvestissent leurs loyers : option « Réinvestir les loyers après l'autofinancement » du simulateur du site).
@@ -165,6 +167,23 @@ def vases(d):
     reel = brut - eco - loy_dir
     return dict(av=prog_av, sc=prog_sc, per=prog_per, part=part, eco=eco,
                 loy_dir=loy_dir, brut=brut, reel=reel, prog=prog_av + prog_sc + prog_per)
+
+
+def relais(d):
+    """Page « relais » : de l'année 1 à la fin du financement, la mensualité face aux loyers perçus (SCPI en financement + SCPI en direct).
+    Tout vient de une-pierre-deux-coups.html (jambe SCPI en direct, avec l'option après équilibre si le dossier la retient) ; ici on assemble.
+    SCPI en direct réinvestie en totalité (reinvestir_loyers = true) : ses loyers ne sont pas perçus, ils ne couvrent donc pas la mensualité.
+    N = année où les loyers couvrent la mensualité (None : jamais pendant le financement)."""
+    f = d["fin"]
+    ini, men = (0, 0) if d["reinv"] else (d["scpi"]["initial"], d["scpi"]["mensuel"])
+    r = run_direct_leg(d, f["duree"], ini, men, bool(d["reinv_apres"]))
+    mens = f["mensualite_exacte"]
+    rows = []
+    for a in r["annees"][:f["duree"]]:
+        tot = a["loyer_mois"] + a["rev_dist_mois"]
+        rows.append(dict(annee=a["annee"], fin=a["loyer_mois"], dir=a["rev_dist_mois"], total=tot,
+                         effort=max(mens - tot, 0.0), effort_fin=max(mens - a["loyer_mois"], 0.0)))
+    return dict(mens=mens, rows=rows, N=r["annee_autofinancement"])
 
 
 HORIZONS_EFFORT = (5, 10, 15)    # page 4 : 1er mois, puis dans 5, 10 et 15 ans (indépendant des horizons de la page 5)

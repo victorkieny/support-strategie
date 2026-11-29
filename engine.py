@@ -34,17 +34,22 @@ def run_financement(fin, hyp, horizon=30):
     return json.loads(p.stdout)
 
 
-def run_direct_apres_equilibre(d, horizon):
-    """SCPI en direct avec l'option « Réinvestir les loyers après l'autofinancement » de une-pierre-deux-coups.html (JavaScript tel quel).
-    Poche A (distribuante, loyers perçus) et poche B (réinvestie) année par année, et année de bascule N (None : équilibre jamais atteint)."""
+def run_direct_leg(d, horizon, initial, mensuel, apres):
+    """Jambe « SCPI en direct » de une-pierre-deux-coups.html (JavaScript tel quel), avec ou sans l'option « Réinvestir les loyers après
+    l'autofinancement » (apres). Par année : poche A (distribuante, loyers perçus) et poche B (réinvestie), loyer de la SCPI financée, mensualité ;
+    et l'année d'autofinancement (annee_autofinancement) et de bascule (annee_bascule, None sans l'option ou sans équilibre)."""
     ensure_simulateur()
     p = {**params_simulateur(d["fin"], d["hyp"]), "horizonAnnees": max(30, horizon),
-         "versementInitial": d["scpi"]["initial"], "versementMensuelProgramme": d["scpi"]["mensuel"],
-         "reinvestirApresAutofinancement": True}
+         "versementInitial": initial, "versementMensuelProgramme": mensuel, "reinvestirApresAutofinancement": bool(apres)}
     r = subprocess.run(["node", os.path.join(HERE, "engine_fin.js"), HTML], input=json.dumps(p), capture_output=True, text=True)
     if r.returncode != 0:
-        raise RuntimeError("Moteur financement (SCPI en direct, réinvestissement après équilibre) en échec : " + (r.stderr.strip() or "erreur inconnue"))
+        raise RuntimeError("Moteur financement (jambe SCPI en direct) en échec : " + (r.stderr.strip() or "erreur inconnue"))
     return json.loads(r.stdout)
+
+
+def run_direct_apres_equilibre(d, horizon):
+    """SCPI en direct avec l'option « Réinvestir les loyers après l'autofinancement » (poches A et B, année de bascule N ; None : jamais d'équilibre)."""
+    return run_direct_leg(d, horizon, d["scpi"]["initial"], d["scpi"]["mensuel"], True)
 
 
 def run_projection(d, horizon):
