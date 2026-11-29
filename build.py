@@ -668,7 +668,7 @@ def chart5(sim, d):
         out += t(x + bw / 2, base + 19, f"Dans {y} ans", C["text"], 11.5, 600)
         if loyers:                                           # loyer mensuel net de la SCPI en direct à cet horizon, dans la colonne de la barre
             lm = f"+{eur(round(loyer_mensuel_scpi(v, d), -1))}/mois"
-            out += t(x + bw / 2, base + 54, lm, C["sage"], 17, 700)
+            out += t(x + bw / 2, base + 52.5, lm, C["sage"], 13, 700)
     lx = 468
     items = [("Assurance-vie", C["gold"]), ("PER", C["blue"]), ("SCPI en financement", C["lev"]), ("SCPI en direct", C["sage"])]
     if not d.get("has_per", True):
@@ -684,7 +684,7 @@ def chart5(sim, d):
     out += f'<line x1="{lx}" y1="{yy+5}" x2="{lx+11}" y2="{yy+5}" stroke="{C["text"]}" stroke-width="1.6" stroke-dasharray="4 2"/>' + t(lx + 19, yy + 9.5, "Effort réel cumulé", C["text"], 11, 600, "start")
     if loyers:                                               # intitulé unique de la ligne de montants, dans la colonne de la légende
         out += (f'<rect x="{lx}" y="{base+37}" width="11" height="11" rx="2" fill="{C["sage"]}"/>'
-                + t(lx + 19, base + 46.5, "Revenu passif", C["sage"], 12.5, 700, "start") + t(lx + 19, base + 61, "(loyers SCPI)", C["sage"], 12.5, 700, "start"))
+                + t(lx + 19, base + 46.5, "Revenu passif", C["sage"], 13, 700, "start") + t(lx + 19, base + 61, "(loyers SCPI)", C["sage"], 13, 700, "start"))
     ha = base + 10 + (62 if loyers else 0)
     return f'<svg width="{W}" height="{ha}" viewBox="0 20 {W} {ha}">{out}</svg>'
 
