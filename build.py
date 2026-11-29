@@ -908,9 +908,8 @@ def page_relais(d):
     num_st = "font-family:'Bodoni Moda',serif;font-size:27px;margin-top:6px;line-height:1.1"
     def kpi(lbl, val, sub, col):
         return f'<div class="card" style="padding:14px 16px"><div class="lbl" style="color:{col}">{lbl}</div><div style="{num_st}">{val}</div><div class="note" style="margin-top:4px">{sub}</div></div>'
-    kpis = ('<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:28px">'
-            + kpi("Mensualité du financement", eur(round(mens)), f"identique chaque mois pendant {D}&nbsp;ans", C["gold"])
-            + kpi("Loyers = mensualité", k2v, k2s, C["lev"])
+    kpis = ('<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:28px">'
+            + kpi("Loyers perçus = mensualité du financement", k2v, k2s, C["lev"])
             + kpi(f"Loyers perçus dans {D} ans", f"{eur(round(rows[-1]['total']))}/mois", "au terme du financement", C["sage"]) + "</div>")
     inner = f"""
 <h2 style="font-size:41px;line-height:1.04;text-wrap:balance">Quand tes loyers prennent le relais.</h2>
