@@ -694,13 +694,14 @@ def curve(sim, d):
 
 def page5(d):
     hzs = tuple(d.get("horizons", (10, 20, 30)))
-    sim = simulate(d, hzs)
+    hc = max(hzs[-1], d.get("horizon_courbe") or 0)          # la courbe peut aller plus loin que les barres
+    sim = simulate(d, hzs, hc)
     sl = sim[hzs[-1]]
     fin = d["fin"]; duree = fin["duree"] if fin else None
     prog = d["av"]["mensuel"] + d["scpi"]["mensuel"] + d["per"]["mensuel"]
     effort_dernier = (fin["mensualite"] - fin["emprunte"] * (1 + d["hyp"]["scpi_reval"]) ** duree * fin["loyers_taux_simu"] / 12) if fin else 0
     extra = ""
-    if fin and hzs[-1] > duree:
+    if fin and hc > duree:
         loy_m = sim["series"][duree + 1]["loyers_mois"]
         couvert = loy_m >= prog
         extra = (f"<br>Passée la {duree}<sup>e</sup> année, le financement des parts de SCPI est entièrement remboursé. Ainsi, ton versement mensuel passe de {eur(round(prog + effort_dernier))} à {eur(prog)}."

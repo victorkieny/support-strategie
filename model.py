@@ -33,6 +33,7 @@ def prepare(c, version=None):
         "logement": {"statut": fi.get("logement", "locataire"), "par": fi.get("heberge_par", "la personne qui t’héberge")},   # locataire | heberge
         "pertinence": fi.get("pertinence", {}),
         "horizons": tuple(c.get("horizons", (10, 20, 30))),
+        "horizon_courbe": c.get("horizon_courbe"),            # page 5 : la courbe peut aller plus loin que les barres (None = dernier horizon)
         "leviers": c.get("leviers", {}),
         "has_per": (per["initial"] + per["mensuel"]) > 0,      # sans PER : 3 enveloppes (pas de colonne, de page ni de mention PER)
         "av": c["av"], "scpi": c["scpi"], "per": per,
@@ -90,11 +91,12 @@ def num(x):
     return f"{x:,.0f}".replace(",", " ")
 
 
-def simulate(d, horizons=(10, 20, 30)):
+def simulate(d, horizons=(10, 20, 30), horizon_courbe=None):
     """Projection année par année. AV, PER, SCPI en direct et financement viennent des simulateurs de Victor
-    (projection.html et une-pierre-deux-coups.html, exécutés tels quels) ; le modèle ne fait que les assembler."""
+    (projection.html et une-pierre-deux-coups.html, exécutés tels quels) ; le modèle ne fait que les assembler.
+    `horizon_courbe` (optionnel) prolonge la série année par année au-delà du dernier horizon (courbe de la page 5)."""
     from engine import run_projection
-    H = max(horizons)
+    H = max(max(horizons), horizon_courbe or 0)
     proj = run_projection(d, H)
     fin = d["fin"]
     rf = run_financement(fin, d["hyp"], H)["annees"] if fin else None
