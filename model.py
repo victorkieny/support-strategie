@@ -120,8 +120,9 @@ def simulate(d, horizons=(10, 20, 30), horizon_courbe=None):
         # Poche A (distribuante) : loyers perçus, qui couvrent le financement ; poche B (réinvestie) : versements après l'année d'équilibre N.
         sc, cum = [], 0.0
         for r in run_direct_apres_equilibre(d, H)["annees"][:H]:
-            cum += r["rev_dist_mois"] * 12
-            sc.append({"capital": r["cap_dist"] + r["cap_reinv"], "revenusCumules": cum, "revenuMensuel": r["rev_dist_mois"], "reinvMois": r["rev_reinv_mois"]})
+            percu = r["rev_dist_mois"] + (r["rev_percu_b_mois"] or 0.0)            # poche A + poche B (perçue une fois le prêt remboursé)
+            cum += percu * 12
+            sc.append({"capital": r["cap_dist"] + r["cap_reinv"], "revenusCumules": cum, "revenuMensuel": percu, "reinvMois": r["rev_reinv_mois"]})
     fin = d["fin"]
     rf = run_financement(fin, d["hyp"], H)["annees"] if fin else None
     fisc = d["hyp"]["fiscalite_comptant"]
@@ -132,8 +133,8 @@ def simulate(d, horizons=(10, 20, 30), horizon_courbe=None):
     out, series = {}, {}
     for y in range(1, H + 1):
         a, p, s = proj["av"][y - 1], proj["per"][y - 1], (sc[y - 1] if sc else proj["scpi"][y - 1])
-        f = rf[y - 1] if fin else {"loyer": 0.0, "valeur": 0.0, "crd": 0.0, "loyer_mois": 0.0}   # sans financement : rien
-        loy_fin += f["loyer"]
+        f = rf[y - 1] if fin else {"loyer": 0.0, "valeur": 0.0, "crd": 0.0, "loyer_mois": 0.0, "loyer_net": 0.0, "loyer_net_mois": 0.0}   # sans financement : rien
+        loy_fin += f["loyer_net"]          # brut pendant le prêt (charges déductibles), imposé une fois le prêt remboursé (simulateur)
         # déjà nets de fiscalité dans projection.html (fiscaliteEuropeenne, taux effectif). Loyers réinvestis (reinvestir) : ils sont
         # dans le capital de la SCPI (le simulateur les y ajoute) et ne sont pas perçus : rien à déduire de la poche du client.
         loy_dir = 0.0 if d["reinv"] else s["revenusCumules"]
@@ -144,10 +145,10 @@ def simulate(d, horizons=(10, 20, 30), horizon_courbe=None):
             "av": a["capital"], "per": p["capital"], "scpi": s["capital"], "fin": f["valeur"] - f["crd"], "total": total,
             "versé": versé, "impot": impot, "loyers": loy_dir + loy_fin,
             "poche": versé - impot - loy_dir - loy_fin,
-            "loyers_mois": (0.0 if d["reinv"] else s["revenuMensuel"]) + f["loyer_mois"],      # loyers perçus (hors réinvestis)
+            "loyers_mois": (0.0 if d["reinv"] else s["revenuMensuel"]) + f["loyer_net_mois"],      # loyers perçus (hors réinvestis), nets de fiscalité
             "loy_dir_mois": 0.0 if d["reinv"] else s["revenuMensuel"],   # loyers mensuels perçus nets de la seule SCPI en direct (page 4)
             "reinv_mois": s["revenuMensuel"] if d["reinv"] else (s["reinvMois"] if sc else 0.0),     # loyers mensuels réinvestis (équivalent mensuel d'un réinvestissement annuel)
-            "loy_fin_mois": f["loyer_mois"],             # loyer mensuel de la SCPI en financement (page 4)
+            "loy_fin_mois": f["loyer_net_mois"],         # loyer mensuel de la SCPI en financement (page 4) : brut pendant le prêt, net ensuite
         }
         series[y] = rec
         if y in horizons:
@@ -173,6 +174,14 @@ def loyer_mensuel_scpi(r, d):
     """Loyer mensuel net des SCPI en direct à un horizon (sortie de simulate) : loyers perçus, ou loyers générés par le capital quand ils sont réinvestis
     (mêmes loyers dans les deux cas, seul leur usage change). Valeur du simulateur, aucun calcul ici."""
     return r["reinv_mois"] if d["reinv"] else r["loy_dir_mois"]
+
+
+def revenu_passif_horizon(r, d, h):
+    """Revenu passif mensuel à l'horizon h (page 5) : loyers nets des SCPI en direct et, une fois le financement remboursé, de la SCPI financée.
+    None pendant le financement : ses loyers servent alors à le rembourser (page « relais »), ils ne sont pas un revenu."""
+    if d["fin"] and h <= d["fin"]["duree"]:
+        return None
+    return loyer_mensuel_scpi(r, d) + r["loy_fin_mois"]
 
 
 def relais(d):

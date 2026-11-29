@@ -1,6 +1,5 @@
 """Test des loyers « Revenu passif (loyers SCPI) » sous chaque barre de la page 5 (un par horizon) : loyer mensuel net de la SCPI en direct à chaque horizon (valeur du simulateur :
-loyers perçus, ou loyers générés par le capital quand ils sont réinvestis). Présentes sans financement avec SCPI en direct, absentes avec financement
-retenu ou sans SCPI en direct. Contrôles : montants du PDF = modèle arrondi à 10 € ; identité loyer = 4,4 % x capital SCPI / 12 sans réinvestissement ;
+loyers perçus, ou loyers générés par le capital quand ils sont réinvestis). Présentes avec SCPI en direct ou financement retenu ; avec financement, montant seulement aux horizons postérieurs à la fin du prêt (sinon « Financement en cours »). Contrôles : montants du PDF = modèle arrondi à 10 € ; identité loyer = 4,4 % x capital SCPI / 12 sans réinvestissement ;
 mode réinvesti : loyer > mode perçu (même client) ; absence dans les autres cas.
 Usage : python3 tests/test_loyers_horizons.py"""
 import copy, json, os, re, subprocess, sys, tempfile
@@ -25,10 +24,10 @@ def montants_pdf(c, tmp):
 
 ko = {}
 with tempfile.TemporaryDirectory() as tmp:
-    for nom in ("client_sans_financement_sans_per_exemple.json", "client_reinvest_sans_financement_sans_per_exemple.json", "client_sans_financement_exemple.json"):
+    for nom in ("client_sans_financement_sans_per_exemple.json", "client_reinvest_sans_financement_sans_per_exemple.json", "client_sans_financement_exemple.json", "client_exemple.json"):
         c = charge(nom); d = model.prepare(c, version="29/11/2026"); hz = tuple(c["horizons"])
         s = model.simulate(d, hz, horizon_courbe=hz[-1])
-        attendu = [round(model.loyer_mensuel_scpi(s[h], d), -1) for h in hz]
+        attendu = [round(model.revenu_passif_horizon(s[h], d, h), -1) for h in hz if model.revenu_passif_horizon(s[h], d, h) is not None]   # financement en cours : pas de montant
         got, err = montants_pdf(c, tmp)
         if err or got != [int(x) for x in attendu]:
             ko["pdf:" + nom] = err or (got, "attendu", attendu)
@@ -44,7 +43,7 @@ with tempfile.TemporaryDirectory() as tmp:
         ko["reinvesti_plus_haut"] = "loyer réinvesti attendu > loyer perçu"
     # absence : financement retenu, et SCPI en direct absente (HTML de la page 5)
     import build
-    for nom, doit in (("client_exemple.json", False), ("client_av_seule_exemple.json", False), ("client_sans_financement_sans_per_exemple.json", True)):
+    for nom, doit in (("client_exemple.json", True), ("client_av_seule_exemple.json", False), ("client_sans_financement_sans_per_exemple.json", True)):
         cx = charge(nom); dx = model.prepare(cx, version="29/11/2026")
         if ("Revenu passif" in build.page5(dx)) != doit:
             ko["presence:" + nom] = f"cartes attendues : {doit}"

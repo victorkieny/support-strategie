@@ -1,6 +1,6 @@
 """Maquette — document « Stratégie patrimoniale » (HTML -> PDF). Données fictives, charte des slides de Victor."""
 import sys
-from model import DATA, eur, num, simulate, vases, evolution, evolution_reinv, loyer_mensuel_scpi, relais
+from model import DATA, eur, num, simulate, vases, evolution, evolution_reinv, revenu_passif_horizon, relais
 
 C = dict(bg="#2a251f", card="#332d26", card2="#3b352d", line="#4a4339", text="#f1eee7", muted="#8e8a83",
          gold="#b49868", tan="#c3af8d", blue="#758aa4", prec="#9aa3ad", sage="#86a08a", lev="#5b9a6b")
@@ -535,7 +535,7 @@ def page4(d):
                 "des parts déjà acquises. Chaque versement ne produit ses premiers loyers qu’après un délai de jouissance d’environ 6&nbsp;mois : la projection ne le déduit pas, "
                 "ton effort des premiers mois sera donc un peu plus élevé que sur le graphique.")
     if d.get("reinv_apres"):      # (TEXTE À VALIDER par Victor)
-        txt_scpi += f" À partir de la {d['bascule']}<sup>e</sup>&nbsp;année, tes loyers couvrent le financement : les versements suivants réinvestissent leurs loyers."
+        txt_scpi += f" À partir de la {d['bascule']}<sup>e</sup>&nbsp;année, tes loyers couvrent le financement : les versements suivants réinvestissent leurs loyers jusqu’à la fin du financement."
     sty_bloc = "background:rgba(180,152,104,.12);border-color:rgba(180,152,104,.45)"
     if hp:
         bas4 = f"""<div class="card" style="margin-top:20px;padding:13px 15px 8px"><div class="lbl" style="color:{C['blue']}">Le PER, première année (tranche à {int(tmi*100)} %)</div>
@@ -620,14 +620,14 @@ def hyp_rows(d, compact=False):
     if compact:
         return [
             ("Assurance-vie et PER", f"{pc(h['taux_av_per'])} %/an"),
-            ("Loyers des SCPI", f"Taux de distribution des SCPI en direct : {pc(h['scpi_brut'])} %/an de loyers, imposés à {int(h['fiscalite_comptant']*100)} % (fiscalité européenne), revalorisation des parts de {pc(h['scpi_reval'])}&nbsp;% par&nbsp;an<br>SCPI en financement : {pc(f['loyers_taux_simu'])} % par an, non imposés (grâce aux charges déductibles) ; revalorisation des parts de {pc(h['scpi_reval'])} % par an"),
+            ("Loyers des SCPI", f"Taux de distribution des SCPI en direct : {pc(h['scpi_brut'])} %/an de loyers, imposés à {int(h['fiscalite_comptant']*100)} % (fiscalité européenne), revalorisation des parts de {pc(h['scpi_reval'])}&nbsp;% par&nbsp;an<br>SCPI en financement : {pc(f['loyers_taux_simu'])} % par an, non imposés pendant le financement (grâce aux charges déductibles), puis imposés à {int(h['fiscalite_comptant']*100)} % une fois le financement remboursé ; revalorisation des parts de {pc(h['scpi_reval'])} % par an"),
             ("Financement", f"{eur(f['emprunte'])} sur {f['duree']} ans, TAEG {pc(f['taux'])} %" + (f", assurance {pc(f['assurance'])} %" if f['assurance'] else "") + "."),
             ("Impôt", f"Économie d’impôt du PER calculée avec une tranche marginale (TMI) de {int(d['leviers']['tmi']*100)} %"),
             ("Sans financement", "Le même effort réel est investi chaque mois en SCPI en direct ; les loyers, perçus et non réinvestis, sont comptés dans le total (page 6)."),
         ]
     return [
         ("Assurance-vie et PER", f"{pc(h['taux_av_per'])} % par an, net de frais de gestion du contrat et des supports, avant fiscalité de sortie"),
-        ("Loyers des SCPI", f"SCPI en direct : {pc(h['scpi_brut'])} % par an de loyers, imposés à {int(h['fiscalite_comptant']*100)} % (fiscalité forfaitaire), soit {pc(h['scpi_distribution'])} % perçus ; SCPI en financement : {pc(f['loyers_taux_simu'])} % par an, non imposés (charges déductibles) ; revalorisation des parts de {pc(h['scpi_reval'])} % par an ; hors frais d’entrée"),
+        ("Loyers des SCPI", f"SCPI en direct : {pc(h['scpi_brut'])} % par an de loyers, imposés à {int(h['fiscalite_comptant']*100)} % (fiscalité forfaitaire), soit {pc(h['scpi_distribution'])} % perçus ; SCPI en financement : {pc(f['loyers_taux_simu'])} % par an, non imposés pendant le financement (charges déductibles), puis imposés à {int(h['fiscalite_comptant']*100)} % une fois remboursé ; revalorisation des parts de {pc(h['scpi_reval'])} % par an ; hors frais d’entrée"),
         ("Financement", f"{eur(f['emprunte'])} sur {f['duree']} ans à {pc(f['taux'])} %, assurance {int(f['assurance']*100)} %"),
         ("Impôt", f"Tranche marginale à {int(d['leviers']['tmi']*100)} % ; économie d’impôt du PER dans la limite du plafond de déduction"),
     ]
@@ -637,7 +637,7 @@ def chart5(sim, d):
     W, base = 620, 300
     hzs = tuple(d.get("horizons", (10, 20, 30)))
     hz = {y: sim[y] for y in hzs}
-    loyers = bool(d["has_sd"] and not d.get("fin"))          # sans financement : avec un financement, les loyers de la SCPI financée après le prêt ne sont pas modélisés
+    loyers = bool(d["has_sd"] or d.get("fin"))               # revenu passif par horizon : SCPI en direct, et SCPI financée une fois le prêt remboursé
     mx = max(v["total"] for v in hz.values())
     S = 250 / mx
     bw = 112
@@ -667,8 +667,11 @@ def chart5(sim, d):
         out += f'<line x1="{x-8}" y1="{yp:.1f}" x2="{x+bw+8}" y2="{yp:.1f}" stroke="{C["text"]}" stroke-width="1.6" stroke-dasharray="5 3"/>'
         out += t(x + bw / 2, base + 19, f"Dans {y} ans", C["text"], 11.5, 600)
         if loyers:                                           # loyer mensuel net de la SCPI en direct à cet horizon, dans la colonne de la barre
-            lm = f"+{eur(round(loyer_mensuel_scpi(v, d), -1))}/mois"
-            out += t(x + bw / 2, base + 52.5, lm, C["sage"], 13, 700)
+            rp = revenu_passif_horizon(v, d, y)
+            if rp is None:                                   # financement en cours : les loyers servent à le rembourser
+                out += t(x + bw / 2, base + 52, "Financement en cours", C["muted"], 11.5, 600)
+            else:
+                out += t(x + bw / 2, base + 52.5, f"+{eur(round(rp, -1))}/mois", C["sage"], 13, 700)
     lx = 468
     items = [("Assurance-vie", C["gold"]), ("PER", C["blue"]), ("SCPI en financement", C["lev"]), ("SCPI en direct", C["sage"])]
     if not d.get("has_per", True):
@@ -690,7 +693,7 @@ def chart5(sim, d):
 
 
 def curve(sim, d):
-    W, H = 620, 248
+    W, H = 620, 248 - (58 if d.get("fin") else 0)      # avec financement, la page porte aussi la note sur la fin du prêt : la courbe est plus basse
     L, R, T, B = 78, 20, 14, 30
     ser = sim["series"]
     yrs = sorted(ser)
@@ -992,11 +995,11 @@ def page7(d):
     per_lead = f" À retenir&nbsp;: le PER est à mettre en place avant le 31&nbsp;décembre pour compter dès tes impôts {an_rdv}." if hp else ""
     lead_fin = ", tandis que la recherche de financement avance en parallèle" if hf else ""
     fin_txt = (f"{eur(f['emprunte'])} sur {f['duree']} ans, " + (f"taux d’intérêt {pc2(f['taux'])}&nbsp;% (hors assurance), assurance {pc2(f['assurance'])}&nbsp;%/an" if f["assurance"] else f"TAEG {pc2(f['taux'])}&nbsp;%")) if hf else ""
-    fin_h = f" SCPI en financement&nbsp;: {pct(f['loyers_taux_simu'])}&nbsp;%/an, non imposés (grâce aux charges déductibles)." if hf else ""
+    fin_h = f" SCPI en financement&nbsp;: {pct(f['loyers_taux_simu'])}&nbsp;%/an, non imposés pendant le financement (grâce aux charges déductibles), puis imposés à {int(h['fiscalite_comptant']*100)} % une fois le financement remboursé." if hf else ""
     fin_t = f" Financement&nbsp;: {fin_txt}." if hf else ""
     per_txt = f" Économie d’impôt du PER calculée avec une tranche marginale (TMI) de {int(d['leviers']['tmi']*100)}&nbsp;%." if hp else ""
     hsd = d["has_sd"]
-    scpi_h = f" SCPI en direct&nbsp;: {pct(h['scpi_brut'])}&nbsp;%/an de loyers, imposés à {int(h['fiscalite_comptant']*100)}&nbsp;% (fiscalité européenne)" + (", puis réinvestis." if d["reinv"] else (f", perçus jusqu’à la {d['bascule']}<sup>e</sup>&nbsp;année (équilibre du financement), puis réinvestis pour les versements suivants." if d.get("reinv_apres") else ".")) if hsd else ""
+    scpi_h = f" SCPI en direct&nbsp;: {pct(h['scpi_brut'])}&nbsp;%/an de loyers, imposés à {int(h['fiscalite_comptant']*100)}&nbsp;% (fiscalité européenne)" + (", puis réinvestis." if d["reinv"] else (f", perçus jusqu’à la {d['bascule']}<sup>e</sup>&nbsp;année (équilibre du financement), puis réinvestis pour les versements suivants jusqu’à la fin du financement, tous les loyers étant perçus ensuite." if d.get("reinv_apres") else ".")) if hsd else ""
     reval_h = f" Parts revalorisées de {pct(h['scpi_reval'])}&nbsp;%/an." if (hsd or hf) else ""
     scpi_r = " Les SCPI sont un placement immobilier de long terme&nbsp;: capital, revenus et liquidité non garantis." if (hsd or hf) else ""
     sav_items = [
