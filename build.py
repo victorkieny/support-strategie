@@ -59,6 +59,7 @@ p,li{font-size:11px;line-height:1.52;color:rgba(241,238,231,.8)}
 .obj{display:grid;grid-template-columns:1fr 1fr;gap:12px 30px}
 .obj li{list-style:none;padding:13px 16px 13px 28px;position:relative;font-size:13px;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:12px}
 .obj li:before{content:'';position:absolute;left:13px;top:19px;width:5px;height:5px;border-radius:50%;background:var(--gold)}
+.obj li:last-child:nth-child(odd):not(:first-child){grid-column:1/-1}
 .nb{position:absolute;border-radius:13px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:6px 8px}
 .nb .a{font-family:'Bodoni Moda',serif;font-size:22px;line-height:1.05}
 .nb .b{font-size:9px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;margin-top:4px}
