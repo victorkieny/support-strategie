@@ -895,11 +895,10 @@ def page_relais(d):
     D = len(rows)
     hsd = d["has_sd"] and any(r["dir"] > 0.0001 for r in rows)
     e1, eD = round(rows[0]["effort"]), round(rows[-1]["effort"])
-    sing = "tes deux SCPI" if (N and rows[N - 1]["dir"] > 0.0001) else "ta SCPI en financement"
     scpi_pl = "tes SCPI" if d["has_sd"] else "ta SCPI"
     if N:
         lead = (f"Chaque année, les loyers de {scpi_pl} augmentent alors que la mensualité reste la même. À partir de la {N}<sup>e</sup>&nbsp;année, "
-                f"les loyers de {sing} couvrent à eux seuls la mensualité&nbsp;: ton effort disparaît.")
+                f"ces loyers couvrent à eux seuls la mensualité&nbsp;: ton effort disparaît.")
         k2v, k2s = f"Dès la {N}<sup style='font-size:15px'>e</sup>&nbsp;année", "ton effort tombe à 0&nbsp;€"
     else:
         lead = (f"Chaque année, les loyers de {scpi_pl} augmentent alors que la mensualité reste la même&nbsp;: "
