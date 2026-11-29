@@ -838,19 +838,19 @@ def page6(d):
 
 # ------------------------------------------------------------------ page « relais » (optionnelle, avec financement)
 def relais_chart(R):
-    """Mensualité du financement (ligne) face aux loyers perçus par mois, année par année : SCPI en financement (bas), SCPI en direct (empilée),
-    effort restant (écart jusqu'à la mensualité) ; repère de l'année N où les loyers couvrent la mensualité."""
+    """Mensualité du financement (ligne) face aux loyers perçus par mois : une colonne par année (le simulateur raisonne par année, aucune interpolation
+    entre deux années). Bas : SCPI en financement ; empilé : SCPI en direct ; effort restant entre le total et la mensualité ; colonne de l'année N
+    (première année où les loyers couvrent la mensualité) encadrée."""
     rows, mens, N = R["rows"], R["mens"], R["N"]
     W, H, L, B, T = 620, 430, 14, 34, 52
     X0, X1, Y0, Y1 = L, W - 14, H - B, T
     D = len(rows)
     ymax = max(mens, max(r["total"] for r in rows)) * 1.10
-    X = lambda y: X0 + (y - 1) / max(D - 1, 1) * (X1 - X0)
+    X = lambda t: X0 + t / D * (X1 - X0)                     # t : fin de l'année t (année y = intervalle [y-1, y])
     Y = lambda v: Y0 - v / ymax * (Y0 - Y1)
     t = lambda x, y, s, col=C["text"], sz=11, w=600, a="middle": f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="{a}" fill="{col}" font-size="{sz}" font-weight="{w}" font-family="Inter">{s}</text>'
     out = f'<line x1="{X0}" y1="{Y0}" x2="{X1}" y2="{Y0}" stroke="{C["line"]}"/>'
     hsd = any(r["dir"] > 0.0001 for r in rows)
-    # légende (retour à la ligne si trop longue)
     leg = [(C["lev"], "Loyers de la SCPI en financement")] + ([(C["sage"], "Loyers de la SCPI en direct")] if hsd else []) + [(C["tan"], "Effort restant"), ("mens", "Mensualité du financement")]
     x, ly = X0, 4
     for col, lab in leg:
@@ -863,48 +863,30 @@ def relais_chart(R):
             out += f'<rect x="{x}" y="{ly}" width="10" height="10" rx="2" fill="{col}" fill-opacity="{.45 if col == C["tan"] else .9}"/>'
         out += t(x + 16, ly + 9, lab, C["text"], 10.5, 600, "start")
         x += larg + 18
-    pts = lambda key: [(X(r["annee"]), Y(r[key])) for r in rows]
-    def aire(haut, bas):      # polygone entre deux courbes (listes de points)
-        return "M" + " L".join(f"{a:.1f} {b:.1f}" for a, b in haut) + " L" + " L".join(f"{a:.1f} {b:.1f}" for a, b in reversed(bas)) + " Z"
-    base0 = [(X(r["annee"]), Y0) for r in rows]
-    fin_top = pts("fin")
-    tot_top = [(X(r["annee"]), Y(r["total"])) for r in rows]
-    # effort restant : entre la mensualité et le total des loyers, tant que le total est inférieur à la mensualité (interpolation au croisement)
     ym = Y(mens)
-    haut, bas = [], []
-    for i, r in enumerate(rows):
+    for r in rows:                                           # une colonne par année : loyers financés, loyers directs, effort restant
+        y = r["annee"]; xa, xb = X(y - 1), X(y)
+        h_fin = Y0 - Y(r["fin"]); h_tot = Y0 - Y(r["total"])
+        out += f'<rect x="{xa:.1f}" y="{Y(r["fin"]):.1f}" width="{xb - xa + .4:.1f}" height="{h_fin:.1f}" fill="{C["lev"]}" fill-opacity=".85"/>'
+        if r["dir"] > 0.0001:
+            out += f'<rect x="{xa:.1f}" y="{Y(r["total"]):.1f}" width="{xb - xa + .4:.1f}" height="{h_tot - h_fin:.1f}" fill="{C["sage"]}" fill-opacity=".9"/>'
         if r["total"] < mens:
-            haut.append((X(r["annee"]), ym)); bas.append((X(r["annee"]), Y(r["total"])))
-        elif i > 0 and rows[i - 1]["total"] < mens:      # croisement entre l'année i et l'année i+1
-            a0, a1 = rows[i - 1]["total"], r["total"]
-            k = (mens - a0) / (a1 - a0)
-            xc = X(rows[i - 1]["annee"]) + k * (X(r["annee"]) - X(rows[i - 1]["annee"]))
-            haut.append((xc, ym)); bas.append((xc, ym))
-            break
-    if haut:
-        out += f'<path d="{aire(haut, bas)}" fill="{C["tan"]}" fill-opacity=".38"/>'
-    out += f'<path d="{aire(fin_top, base0)}" fill="{C["lev"]}" fill-opacity=".85"/>'
-    if hsd:
-        out += f'<path d="{aire(tot_top, fin_top)}" fill="{C["sage"]}" fill-opacity=".9"/>'
+            out += f'<rect x="{xa:.1f}" y="{ym:.1f}" width="{xb - xa + .4:.1f}" height="{Y(r["total"]) - ym:.1f}" fill="{C["tan"]}" fill-opacity=".38"/>'
     out += f'<line x1="{X0}" y1="{ym:.1f}" x2="{X1}" y2="{ym:.1f}" stroke="{C["text"]}" stroke-width="1.6" stroke-dasharray="5 3"/>'
     out += t(X1, ym - 7, f"Mensualité {eur(round(mens))}", C["text"], 11, 700, "end")
-    # effort au départ (année 1) et loyers en fin de financement
     r1, rD = rows[0], rows[-1]
     if r1["effort"] > 0:
-        out += t(X(1) + 4, ym - 8, f"Effort {eur(round(r1['effort']))}", C["tan"], 10.5, 700, "start")
-    out += t(X(D), Y(rD["total"]) + (-8 if rD["total"] >= mens else -8), eur(round(rD["total"])), C["text"], 11, 700, "end")
-    # repère de l'année où les loyers couvrent la mensualité
-    if N:
-        xn, yn = X(N), Y(rows[N - 1]["total"])
-        out += f'<line x1="{xn:.1f}" y1="{yn:.1f}" x2="{xn:.1f}" y2="{Y0}" stroke="{C["text"]}" stroke-width="1.2" stroke-dasharray="3 3"/>'
-        out += f'<circle cx="{xn:.1f}" cy="{yn:.1f}" r="5" fill="{C["bg"]}" stroke="{C["text"]}" stroke-width="2"/>'
-        out += t(xn, Y0 + 30, f"{N}<tspan dy='-4' font-size='8'>e</tspan><tspan dy='4'> année</tspan>", C["text"], 11, 700)
-    # axe des années
-    for y in sorted(set([1, D] + list(range(5, D, 5)))):
+        out += t(X0 + 4, ym - 8, f"Effort {eur(round(r1['effort']))}", C["tan"], 10.5, 700, "start")
+    out += t(X1, Y(rD["total"]) - 8, eur(round(rD["total"])), C["text"], 11, 700, "end")
+    if N:                                                    # colonne de l'année N : première année où les loyers couvrent la mensualité
+        xa, xb = X(N - 1), X(N)
+        out += f'<rect x="{xa:.1f}" y="{Y(rows[N - 1]["total"]):.1f}" width="{xb - xa:.1f}" height="{Y0 - Y(rows[N - 1]["total"]):.1f}" fill="none" stroke="{C["text"]}" stroke-width="1.8"/>'
+        out += t((xa + xb) / 2, Y0 + 30, f"{N}<tspan dy='-4' font-size='8'>e</tspan><tspan dy='4'> année</tspan>", C["text"], 11, 700)
+    for y in sorted(set([1, D] + list(range(5, D, 5)))):     # axe : centre de l'année y
         if N and abs(y - N) <= 1 and y not in (1, D):
             continue
-        out += t(X(y), Y0 + 16, f"{y}\u00a0{'an' if y == 1 else 'ans'}", C["muted"], 10.5, 600, "end" if y == D else ("start" if y == 1 else "middle"))
-    return f'<svg width="{W}" height="{H}" viewBox="0 0 {W} {H}">{out}</svg>'
+        out += t(X(y - 0.5), Y0 + 16, f"{y}\u00a0{'an' if y == 1 else 'ans'}", C["muted"], 10.5)
+    return f'<svg width="{W}" height="{H}" viewBox="0 0 {W} {H}" shape-rendering="crispEdges">{out}</svg>'
 
 
 def page_relais(d):
