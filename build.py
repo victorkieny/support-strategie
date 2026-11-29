@@ -641,7 +641,7 @@ def chart5(sim, d):
             a += v[key]
         out += t(x + bw / 2, base - v["total"] * S - 9, f"{round(v['total']/1000):,} k€".replace(",", "\u202f"), C["text"], 13, 700)
         out += f'<line x1="{x-8}" y1="{yp:.1f}" x2="{x+bw+8}" y2="{yp:.1f}" stroke="{C["text"]}" stroke-width="1.6" stroke-dasharray="5 3"/>'
-        out += t(x + bw / 2, base + 19, f"{y} ans", C["text"], 11.5, 600)
+        out += t(x + bw / 2, base + 19, f"Dans {y} ans", C["text"], 11.5, 600)
     lx = 468
     items = [("Assurance-vie", C["gold"]), ("PER", C["blue"]), ("SCPI en financement", C["lev"]), ("SCPI en direct", C["sage"])]
     if not d.get("has_per", True):
@@ -710,14 +710,14 @@ def page5(d):
     note5 = (f'<div style="margin-top:18px"><div class="lbl" style="color:var(--gold);margin-bottom:5px">Pourquoi ton versement mensuel diminue-t-il à partir de la {duree}<sup style="text-transform:none">e</sup> année&nbsp;?</div><p class="note">{extra[4:]}</p></div>' if extra else "")
     hz_txt = ", ".join(str(h) for h in hzs[:-1]) + f" et {hzs[-1]}"
     num_st = "font-family:'Bodoni Moda',serif;font-size:32px;margin-top:5px;line-height:1.05"
-    kpi = f"""<div style="display:grid;grid-template-columns:1fr 1fr 1fr;border:1px solid var(--line);border-radius:14px;background:linear-gradient(90deg,#34414f 0%,#3b3a36 55%,#5a4c34 100%);padding:13px 0;box-shadow:0 2px 14px rgba(0,0,0,.25)">
-  <div style="padding:0 6px 0 22px"><div class="lbl" style="color:#d6c3a0">Patrimoine estimé à {hzs[-1]} ans</div><div style="{num_st}">{eur(round(sl['total'],-3))}</div></div>
+    kpi = f"""<div style="display:grid;grid-template-columns:1.2fr 1fr 1fr;border:1px solid var(--line);border-radius:14px;background:linear-gradient(90deg,#34414f 0%,#3b3a36 55%,#5a4c34 100%);padding:13px 0;box-shadow:0 2px 14px rgba(0,0,0,.25)">
+  <div style="padding:0 6px 0 22px"><div class="lbl" style="color:#d6c3a0;white-space:nowrap;letter-spacing:.12em">Patrimoine estimé dans {hzs[-1]} ans</div><div style="{num_st}">{eur(round(sl['total'],-3))}</div></div>
   <div style="padding:0 6px 0 22px;border-left:1px solid rgba(255,255,255,.16)"><div class="lbl" style="color:#a9bdd4">Ton effort réel cumulé</div><div style="{num_st}">{eur(round(sl['poche'],-3))}</div></div>
   <div style="padding:0 6px 0 22px;border-left:1px solid rgba(255,255,255,.16)"><div class="lbl" style="color:#e0c892">Écart</div><div style="{num_st};color:#e8d3a2">+{eur(round(sl['total'],-3) - round(sl['poche'],-3))}</div></div>
 </div>"""
     inner = f"""
 <h2 style="font-size:41px;line-height:1.04;text-wrap:balance">Ce que ton patrimoine peut devenir.</h2>
-<p class="lead">Au-delà de ce que tu verses, la durée pendant laquelle tu restes investi joue un rôle central&nbsp;: voici {hz_txt}&nbsp;ans, à&nbsp;versements identiques.</p>
+<p class="lead">Au-delà de ce que tu verses, la durée pendant laquelle tu restes investi joue un rôle central&nbsp;: voici ton patrimoine dans {hz_txt}&nbsp;ans, à&nbsp;versements identiques.</p>
 <div class="rule"></div>
 <div style="width:620px;margin:30px auto 0">{kpi}
 <div style="margin-top:20px">{chart5(sim, d)}</div>

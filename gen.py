@@ -93,6 +93,10 @@ def controles_pdf(pdf, d, retenu):
     for mot in MOTS_INTERDITS:
         for m in re.finditer(mot, txt, flags=re.I):
             E.append(f"mot interdit « {m.group(0)} » : …{txt[max(0, m.start()-30):m.end()+30].strip()}…".replace("\n", " "))
+    # horizon écrit comme un âge (« estimé à 30 ans ») : le client peut le lire comme son âge ; toujours « dans N ans » (règle du 29/11/2026, tous les supports)
+    compact = re.sub(r"\s+", "", txt).upper()
+    for m in re.finditer(r"(?:ESTIMÉ|PATRIMOINE)À\d+ANS", compact):
+        E.append("horizon formulé comme un âge (« à N ans ») : écrire « dans N ans » : …" + compact[max(0, m.start()-15):m.end()+15] + "…")
     if not d.get("has_per", True):
         for m in re.finditer(r"\bPER\b", txt):
             E.append("« PER » présent alors que le dossier est sans PER : …" + txt[max(0, m.start()-30):m.end()+30].strip().replace("\n", " ") + "…")
