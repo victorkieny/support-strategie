@@ -665,7 +665,7 @@ def curve(sim, d):
     yrs = sorted(ser)
     last = yrs[-1]
     top = max(ser[y]["total"] for y in yrs)
-    gstep = next(g for g in (50000, 100000, 200000, 250000, 500000, 1000000) if top * 1.12 / g <= 6)
+    gstep = next(g for g in (50000, 100000, 200000, 250000, 500000, 1000000, 2000000, 5000000, 10000000) if top * 1.12 / g <= 6)
     ymax = (int(top * 1.12 / gstep) + 1) * gstep
     X = lambda y: L + (y - 1) / (last - 1) * (W - L - R)
     Y = lambda v: T + (1 - v / ymax) * (H - T - B)
@@ -702,10 +702,11 @@ def page5(d):
     effort_dernier = (fin["mensualite"] - fin["emprunte"] * (1 + d["hyp"]["scpi_reval"]) ** duree * fin["loyers_taux_simu"] / 12) if fin else 0
     extra = ""
     if fin and hc > duree:
-        loy_m = sim["series"][duree + 1]["loyers_mois"]
-        couvert = loy_m >= prog
+        # première année où les loyers perçus couvrent l'intégralité du versement mensuel ET où l'effort réel cumulé cesse d'augmenter
+        couv = next((y for y in range(duree + 1, hc + 1)
+                     if sim["series"][y]["loyers_mois"] >= prog and sim["series"][y]["poche"] <= sim["series"][y - 1]["poche"]), None)
         extra = (f"<br>Passée la {duree}<sup>e</sup> année, le financement des parts de SCPI est entièrement remboursé. Ainsi, ton versement mensuel passe de {eur(round(prog + effort_dernier))} à {eur(prog)}."
-                 + (f" Cet effort est entièrement couvert par les loyers perçus à ce stade ({eur(round(loy_m, -1))}/mois)&nbsp;: le cash-flow mensuel est positif et le patrimoine continue de grandir sans effort supplémentaire de ta part." if couvert else ""))
+                 + (f" À partir de la {couv}<sup>e</sup> année, tes loyers perçus (≈&nbsp;{eur(round(sim['series'][couv]['loyers_mois'], -1))}/mois) couvrent l’intégralité de ton versement mensuel&nbsp;: ton effort réel cumulé cesse d’augmenter, et ton patrimoine continue de croître." if couv else ""))
     note5 = (f'<div style="margin-top:18px"><div class="lbl" style="color:var(--gold);margin-bottom:5px">Pourquoi ton versement mensuel diminue-t-il à partir de la {duree}<sup style="text-transform:none">e</sup> année&nbsp;?</div><p class="note">{extra[4:]}</p></div>' if extra else "")
     hz_txt = ", ".join(str(h) for h in hzs[:-1]) + f" et {hzs[-1]}"
     num_st = "font-family:'Bodoni Moda',serif;font-size:32px;margin-top:5px;line-height:1.05"
