@@ -374,15 +374,24 @@ def evolution_chart(cols, hp=True):
     gap = (W - n * cw) / (n - 1)
     xs = [i * (cw + gap) for i in range(n)]
     brut = cols[0]["brut"]
-    S = (base - top) / brut
+    # loyers réinvestis après l'équilibre du financement (colonnes « reinv » > 0) : segment supplémentaire au-dessus du versement mensuel ;
+    # sans eux (reinv absent ou nul), l'échelle et le dessin sont strictement ceux d'avant
+    mixte = any(c.get("reinv", 0) > 0.0001 for c in cols)
+    S = (base - top) / (brut + max(c.get("reinv", 0) for c in cols))
     t = lambda x, y, s, col=C["text"], sz=11, w=600, a="middle": f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="{a}" fill="{col}" font-size="{sz}" font-weight="{w}" font-family="Inter">{s}</text>'
     out = f'<line x1="0" y1="{base}" x2="{W}" y2="{base}" stroke="{C["line"]}"/>'
     # légende
     leg = [(C["tan"], "Effort réel mensuel")] + [(C["sage"], "Loyers perçus (SCPI)")] + ([(C["blue"], "Économie d’impôt (PER)")] if hp else [])
-    x = 0
+    if mixte:
+        leg.append(("reinv", "Loyers réinvestis (SCPI en direct)"))
+    x, ly = 0, 4
     for col, lab in leg:
-        out += f'<rect x="{x}" y="4" width="10" height="10" rx="2" fill="{col}"/>' + t(x + 16, 13, lab, C["text"], 10.5, 600, "start")
-        x += 16 + len(lab) * 6.1 + 18
+        larg = 16 + len(lab) * 6.1
+        if x > 0 and x + larg > W:          # légende trop longue pour une ligne : retour à la ligne
+            x, ly = 0, ly + 18
+        fill = f'fill="{C["sage"]}" fill-opacity=".5" stroke="{C["sage"]}" stroke-dasharray="3 2"' if col == "reinv" else f'fill="{col}"'
+        out += f'<rect x="{x}" y="{ly}" width="10" height="10" rx="2" {fill}/>' + t(x + 16, ly + 9, lab, C["text"], 10.5, 600, "start")
+        x += larg + 18
     prev = None
     for i, c in enumerate(cols):
         x0 = xs[i]
@@ -396,7 +405,13 @@ def evolution_chart(cols, hp=True):
                 y -= h
                 out += f'<rect x="{x0:.1f}" y="{y:.1f}" width="{cw}" height="{h:.1f}" rx="4" fill="{col}"/>'
                 out += t(x0 + cw / 2, y + h / 2 + (5 if k == 0 else 3.5), f"{num(val)} €", "#2a251f", 15 if k == 0 else 9.5, 700)
-        out += t(x0 + cw / 2, base - brut * S - 8, eur(brut), C["text"], 15, 700)
+        top_y, rv = base - brut * S, c.get("reinv", 0)
+        if rv > 0.0001:        # loyers réinvestis : segment au-dessus du versement mensuel, le total de la colonne devient « ce que tu investis »
+            h = max(rv * S, HMIN)
+            top_y -= h
+            out += f'<rect x="{x0:.1f}" y="{top_y:.1f}" width="{cw}" height="{h:.1f}" rx="4" fill="{C["sage"]}" fill-opacity=".5" stroke="{C["sage"]}" stroke-dasharray="3 2"/>'
+            out += t(x0 + cw / 2, top_y + h / 2 + 3.5, f"{num(rv)} €", "#2a251f", 9.5, 700)
+        out += t(x0 + cw / 2, top_y - 8, eur(brut + rv), C["text"], 15, 700)
         y_t = base - c["reel"] * S
         if prev is not None:
             out += f'<line x1="{xs[i-1]+cw:.1f}" y1="{prev:.1f}" x2="{x0:.1f}" y2="{y_t:.1f}" stroke="{C["tan"]}" stroke-dasharray="3 3"/>'
@@ -507,6 +522,9 @@ def page4(d):
     hp = d.get("has_per", True)
     hs = d["scpi"]["initial"] > 0 or d["scpi"]["mensuel"] > 0 or bool(d["fin"])    # au moins une SCPI (en direct ou financée)
     lead4 = "L’économie d’impôt du PER et les loyers perçus de tes SCPI financent une partie de ton versement mensuel, de plus en plus avec le temps." if hp else "Les loyers perçus de tes SCPI financent une partie de ton versement mensuel, de plus en plus avec le temps."
+    if d.get("reinv_apres"):      # loyers perçus jusqu'à l'équilibre du financement, puis réinvestis pour les versements suivants (TEXTE À VALIDER par Victor)
+        lead4 = ("L’économie d’impôt du PER et les loyers perçus de tes SCPI financent une partie de ton versement mensuel. Une fois ton financement couvert par les loyers, les loyers de tes versements suivants sont réinvestis : tu investis davantage, sans effort supplémentaire." if hp
+                 else "Les loyers perçus de tes SCPI financent une partie de ton versement mensuel. Une fois ton financement couvert par les loyers, les loyers de tes versements suivants sont réinvestis : tu investis davantage, sans effort supplémentaire.")
     if d["reinv"]:      # loyers réinvestis (sous-titre validé par Victor) : ils ne sont pas perçus, donc ne financent pas les versements
         lead4 = ("D’une part, l’économie d’impôt du PER réduit ton effort réel. D’autre part, le réinvestissement de tes loyers SCPI augmente automatiquement ton investissement mensuel, sans effort supplémentaire de ta part." if hp
                  else "Le réinvestissement de tes loyers SCPI augmente automatiquement ton investissement mensuel, sans effort supplémentaire de ta part.")
@@ -516,6 +534,8 @@ def page4(d):
     txt_scpi = ("Les loyers de tes SCPI viennent d’abord de ton versement initial, puis de chaque versement mensuel. Ils augmentent aussi avec la revalorisation "
                 "des parts déjà acquises. Chaque versement ne produit ses premiers loyers qu’après un délai de jouissance d’environ 6&nbsp;mois : la projection ne le déduit pas, "
                 "ton effort des premiers mois sera donc un peu plus élevé que sur le graphique.")
+    if d.get("reinv_apres"):      # (TEXTE À VALIDER par Victor)
+        txt_scpi += f" À partir de la {d['bascule']}<sup>e</sup>&nbsp;année, tes loyers couvrent le financement : les versements suivants réinvestissent leurs loyers."
     sty_bloc = "background:rgba(180,152,104,.12);border-color:rgba(180,152,104,.45)"
     if hp:
         bas4 = f"""<div class="card" style="margin-top:20px;padding:13px 15px 8px"><div class="lbl" style="color:{C['blue']}">Le PER, première année (tranche à {int(tmi*100)} %)</div>
@@ -880,7 +900,7 @@ def page7(d):
     fin_t = f" Financement&nbsp;: {fin_txt}." if hf else ""
     per_txt = f" Économie d’impôt du PER calculée avec une tranche marginale (TMI) de {int(d['leviers']['tmi']*100)}&nbsp;%." if hp else ""
     hsd = d["has_sd"]
-    scpi_h = f" SCPI en direct&nbsp;: {pct(h['scpi_brut'])}&nbsp;%/an de loyers, imposés à {int(h['fiscalite_comptant']*100)}&nbsp;% (fiscalité européenne)" + (", puis réinvestis." if d["reinv"] else ".") if hsd else ""
+    scpi_h = f" SCPI en direct&nbsp;: {pct(h['scpi_brut'])}&nbsp;%/an de loyers, imposés à {int(h['fiscalite_comptant']*100)}&nbsp;% (fiscalité européenne)" + (", puis réinvestis." if d["reinv"] else (f", perçus jusqu’à la {d['bascule']}<sup>e</sup>&nbsp;année (équilibre du financement), puis réinvestis pour les versements suivants." if d.get("reinv_apres") else ".")) if hsd else ""
     reval_h = f" Parts revalorisées de {pct(h['scpi_reval'])}&nbsp;%/an." if (hsd or hf) else ""
     scpi_r = " Les SCPI sont un placement immobilier de long terme&nbsp;: capital, revenus et liquidité non garantis." if (hsd or hf) else ""
     sav_items = [

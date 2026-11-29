@@ -2,11 +2,12 @@
 Les calculs viennent des simulateurs de Victor (JavaScript exécuté tel quel, cf. engine.py)."""
 import datetime, json, os
 
-from engine import run_financement
+from engine import run_financement, run_direct_apres_equilibre
 
 MOIS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
 HYP_DEFAUT = {"taux_av_per": 0.055, "scpi_brut": 0.055, "fiscalite_comptant": 0.20, "scpi_reval": 0.005, "loyers_taux_simu": 0.055}
 APPORT_DEFAUT = 750
+REINV_APRES = "apres_autofinancement"
 
 
 def prepare(c, version=None):
@@ -52,7 +53,16 @@ def prepare(c, version=None):
     d["av_cache"] = bool(ae) and (c["av"]["initial"] + c["av"]["mensuel"]) == 0
     d["has_sd"] = (c["scpi"]["initial"] + c["scpi"]["mensuel"]) > 0         # SCPI en direct (sinon : aucune mention de la SCPI en direct)
     # loyers de la SCPI en direct réinvestis (choix du client, demandé avant chaque dossier) : jamais de valeur par défaut, cf. gen.py
-    d["reinv"] = bool(c["scpi"].get("reinvestir_loyers")) and d["has_sd"]
+    # scpi.reinvestir_loyers : true (tout réinvestir), false (rien), ou "apres_autofinancement" (loyers perçus tant que le financement n'est pas
+    # couvert, puis les versements suivants réinvestissent leurs loyers : option « Réinvestir les loyers après l'autofinancement » du simulateur du site).
+    # Ne jamais faire bool() sur la valeur : la chaîne serait lue comme « tout réinvestir ».
+    mode = c["scpi"].get("reinvestir_loyers")
+    d["reinv"] = (mode is True) and d["has_sd"]
+    d["reinv_apres"] = (mode == REINV_APRES) and d["has_sd"]
+    d["reinv_apres_sans_effet"] = False
+    d["bascule"] = None
+    if d["reinv_apres"] and not fi["retenu"]:
+        raise ValueError("scpi.reinvestir_loyers = apres_autofinancement exige un financement retenu (l'équilibre n'existe pas sans financement)")
     # sans versement mensuel ni financement, il n'y a pas d'effort mensuel à montrer : page absente (division par zéro sinon)
     prog_mensuel = c["av"]["mensuel"] + c["scpi"]["mensuel"] + per["mensuel"]
     d["page_effort"] = (d["has_per"] or d["has_sd"] or fi["retenu"]) and (prog_mensuel > 0 or fi["retenu"])
@@ -75,6 +85,10 @@ def prepare(c, version=None):
     f["patrimoine_sans"] = round(r["sans"])                   # parts + loyers perçus cumulés (non réinvestis)
     f["levier"] = f["patrimoine_avec"] - f["patrimoine_sans"]   # le simulateur affiche 1 € de moins (arrondi)
     f["levier_pct"] = round(r["levier_pct"])
+    if d["reinv_apres"]:                                      # année d'équilibre N, avec la SCPI en direct (simulateur du site)
+        d["bascule"] = run_direct_apres_equilibre(d, max(d["horizons"]))["annee_bascule"]
+        if d["bascule"] is None:                              # équilibre jamais atteint pendant le financement : l'option est sans effet
+            d["reinv_apres"], d["reinv_apres_sans_effet"] = False, True
     return d
 
 
@@ -98,6 +112,14 @@ def simulate(d, horizons=(10, 20, 30), horizon_courbe=None):
     from engine import run_projection
     H = max(max(horizons), horizon_courbe or 0)
     proj = run_projection(d, H)
+    sc = None
+    if d.get("reinv_apres"):
+        # SCPI en direct « loyers perçus jusqu'à l'équilibre, puis réinvestis pour les versements suivants » : deux poches du simulateur du site.
+        # Poche A (distribuante) : loyers perçus, qui couvrent le financement ; poche B (réinvestie) : versements après l'année d'équilibre N.
+        sc, cum = [], 0.0
+        for r in run_direct_apres_equilibre(d, H)["annees"][:H]:
+            cum += r["rev_dist_mois"] * 12
+            sc.append({"capital": r["cap_dist"] + r["cap_reinv"], "revenusCumules": cum, "revenuMensuel": r["rev_dist_mois"], "reinvMois": r["rev_reinv_mois"]})
     fin = d["fin"]
     rf = run_financement(fin, d["hyp"], H)["annees"] if fin else None
     fisc = d["hyp"]["fiscalite_comptant"]
@@ -107,7 +129,7 @@ def simulate(d, horizons=(10, 20, 30), horizon_courbe=None):
     loy_dir = loy_fin = 0.0
     out, series = {}, {}
     for y in range(1, H + 1):
-        a, p, s = proj["av"][y - 1], proj["per"][y - 1], proj["scpi"][y - 1]
+        a, p, s = proj["av"][y - 1], proj["per"][y - 1], (sc[y - 1] if sc else proj["scpi"][y - 1])
         f = rf[y - 1] if fin else {"loyer": 0.0, "valeur": 0.0, "crd": 0.0, "loyer_mois": 0.0}   # sans financement : rien
         loy_fin += f["loyer"]
         # déjà nets de fiscalité dans projection.html (fiscaliteEuropeenne, taux effectif). Loyers réinvestis (reinvestir) : ils sont
@@ -122,7 +144,7 @@ def simulate(d, horizons=(10, 20, 30), horizon_courbe=None):
             "poche": versé - impot - loy_dir - loy_fin,
             "loyers_mois": (0.0 if d["reinv"] else s["revenuMensuel"]) + f["loyer_mois"],      # loyers perçus (hors réinvestis)
             "loy_dir_mois": 0.0 if d["reinv"] else s["revenuMensuel"],   # loyers mensuels perçus nets de la seule SCPI en direct (page 4)
-            "reinv_mois": s["revenuMensuel"] if d["reinv"] else 0.0,     # loyers mensuels réinvestis (équivalent mensuel d'un réinvestissement annuel)
+            "reinv_mois": s["revenuMensuel"] if d["reinv"] else (s["reinvMois"] if sc else 0.0),     # loyers mensuels réinvestis (équivalent mensuel d'un réinvestissement annuel)
             "loy_fin_mois": f["loyer_mois"],             # loyer mensuel de la SCPI en financement (page 4)
         }
         series[y] = rec
@@ -158,18 +180,18 @@ def evolution(d):
     sim = simulate(d, HORIZONS_EFFORT)
     l1_fin = sim["series"][1]["loy_fin_mois"]
     plafond = v["brut"] - v["eco"]
-    pts = [("Au 1er mois", v["loy_dir"])]
+    pts = [("Au 1er mois", v["loy_dir"], 0.0)]
     for h in HORIZONS_EFFORT:
         r = sim[h]
         gain_fin = 0.0
         if d["fin"]:
             # financement terminé avant l'horizon : la participation disparaît ; sinon elle baisse avec le loyer de la SCPI financée
             gain_fin = v["part"] if h > d["fin"]["duree"] else r["loy_fin_mois"] - l1_fin
-        pts.append((f"Dans {h} ans", r["loy_dir_mois"] + gain_fin))
+        pts.append((f"Dans {h} ans", r["loy_dir_mois"] + gain_fin, r["reinv_mois"]))   # reinv_mois : non nul seulement en mode « après autofinancement »
     cols = []
-    for lab, loy in pts:
+    for lab, loy, reinv in pts:
         loy = min(max(loy, 0.0), plafond)
-        cols.append(dict(label=lab, loy=loy, eco=v["eco"], reel=plafond - loy, brut=v["brut"]))
+        cols.append(dict(label=lab, loy=loy, eco=v["eco"], reel=plafond - loy, brut=v["brut"], reinv=reinv))
     return cols
 
 

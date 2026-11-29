@@ -27,8 +27,14 @@ def valider(c):
     ini = c["av"]["initial"] + c["scpi"]["initial"] + c["per"]["initial"] + (fi.get("apport", 750) if fi["retenu"] else 0)
     if ini != c["situation"]["investir"]:
         E.append(f"AV + SCPI + PER (initiaux)" + (" + apport" if fi["retenu"] else "") + f" = {ini} € ≠ épargne à investir {c['situation']['investir']} €")
-    if (c["scpi"]["initial"] + c["scpi"]["mensuel"]) > 0 and not isinstance(c["scpi"].get("reinvestir_loyers"), bool):
-        E.append("scpi.reinvestir_loyers (true/false) requis dès qu'il y a une SCPI en direct : le client réinvestit-il ses loyers ? À demander (QCM), jamais à déduire")
+    rl = c["scpi"].get("reinvestir_loyers")
+    if (c["scpi"]["initial"] + c["scpi"]["mensuel"]) > 0 and not (isinstance(rl, bool) or rl == "apres_autofinancement"):
+        E.append("scpi.reinvestir_loyers (true, false ou \"apres_autofinancement\") requis dès qu'il y a une SCPI en direct : le client réinvestit-il ses loyers ? À demander (QCM), jamais à déduire")
+    if rl == "apres_autofinancement":
+        if (c["scpi"]["initial"] + c["scpi"]["mensuel"]) <= 0:
+            E.append("scpi.reinvestir_loyers = apres_autofinancement : aucune SCPI en direct dans le dossier")
+        if not fi["retenu"]:
+            E.append("scpi.reinvestir_loyers = apres_autofinancement exige un financement retenu : l'équilibre (loyers qui couvrent le financement) n'existe pas sans financement")
     comp = c["situation"].get("composition")
     if not comp:
         E.append("situation.composition requise : patrimoine actuel du client, un poste par ligne (libelle, montant), tel que relevé au R1 ; à demander, jamais à déduire")
@@ -129,6 +135,11 @@ def main():
     import model, build
     v = datetime.date.fromisoformat(a.version).strftime("%d/%m/%Y") if a.version else None
     d = model.prepare(c, version=v)
+    if d.get("reinv_apres_sans_effet"):
+        print("  ! scpi.reinvestir_loyers = apres_autofinancement : l'équilibre (loyers qui couvrent le financement) n'est jamais atteint pendant le financement ; "
+              "l'option est sans effet, les loyers restent perçus (comme false). À signaler à Victor.")
+    if d.get("reinv_apres"):
+        print(f"  i loyers de la SCPI en direct perçus jusqu'à l'année {d['bascule']} (équilibre), puis réinvestis pour les versements suivants")
     os.makedirs(a.out, exist_ok=True)
     html = build.build(d, os.path.join(HERE, "out", "maquette.html"))
     subprocess.run([sys.executable, os.path.join(HERE, "render.py")], check=True, capture_output=True)

@@ -34,6 +34,19 @@ def run_financement(fin, hyp, horizon=30):
     return json.loads(p.stdout)
 
 
+def run_direct_apres_equilibre(d, horizon):
+    """SCPI en direct avec l'option « Réinvestir les loyers après l'autofinancement » de une-pierre-deux-coups.html (JavaScript tel quel).
+    Poche A (distribuante, loyers perçus) et poche B (réinvestie) année par année, et année de bascule N (None : équilibre jamais atteint)."""
+    ensure_simulateur()
+    p = {**params_simulateur(d["fin"], d["hyp"]), "horizonAnnees": max(30, horizon),
+         "versementInitial": d["scpi"]["initial"], "versementMensuelProgramme": d["scpi"]["mensuel"],
+         "reinvestirApresAutofinancement": True}
+    r = subprocess.run(["node", os.path.join(HERE, "engine_fin.js"), HTML], input=json.dumps(p), capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError("Moteur financement (SCPI en direct, réinvestissement après équilibre) en échec : " + (r.stderr.strip() or "erreur inconnue"))
+    return json.loads(r.stdout)
+
+
 def run_projection(d, horizon):
     """Capital AV, PER et SCPI en direct, année par année, via projection.html (JavaScript tel quel)."""
     ensure_simulateur()
