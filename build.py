@@ -1,6 +1,6 @@
 """Maquette — document « Stratégie patrimoniale » (HTML -> PDF). Données fictives, charte des slides de Victor."""
 import sys
-from model import DATA, eur, num, simulate, vases, evolution, evolution_reinv, loyer_mensuel_scpi
+from model import DATA, eur, num, simulate, vases, evolution, evolution_reinv, loyer_mensuel_scpi, relais
 
 C = dict(bg="#2a251f", card="#332d26", card2="#3b352d", line="#4a4339", text="#f1eee7", muted="#8e8a83",
          gold="#b49868", tan="#c3af8d", blue="#758aa4", prec="#9aa3ad", sage="#86a08a", lev="#5b9a6b")
@@ -846,6 +846,91 @@ def page6(d):
     return shell(6, 2, inner, d)
 
 
+
+# ------------------------------------------------------------------ page « relais » (optionnelle, avec financement)
+def relais_chart(R):
+    """Mensualité du financement (ligne) face aux loyers perçus par mois : une colonne par année (le simulateur raisonne par année, aucune interpolation
+    entre deux années). Bas : SCPI en financement ; empilé : SCPI en direct ; effort restant entre le total et la mensualité ; colonne de l'année N
+    (première année où les loyers couvrent la mensualité) encadrée."""
+    rows, mens, N = R["rows"], R["mens"], R["N"]
+    W, H, L, B, T = 620, 430, 14, 34, 52
+    X0, X1, Y0, Y1 = L, W - 14, H - B, T
+    D = len(rows)
+    ymax = max(mens, max(r["total"] for r in rows)) * 1.10
+    X = lambda t: X0 + t / D * (X1 - X0)                     # t : fin de l'année t (année y = intervalle [y-1, y])
+    Y = lambda v: Y0 - v / ymax * (Y0 - Y1)
+    t = lambda x, y, s, col=C["text"], sz=11, w=600, a="middle": f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="{a}" fill="{col}" font-size="{sz}" font-weight="{w}" font-family="Inter">{s}</text>'
+    out = f'<line x1="{X0}" y1="{Y0}" x2="{X1}" y2="{Y0}" stroke="{C["line"]}"/>'
+    hsd = any(r["dir"] > 0.0001 for r in rows)
+    leg = [(C["lev"], "Loyers de la SCPI en financement")] + ([(C["sage"], "Loyers de la SCPI en direct")] if hsd else []) + [(C["tan"], "Effort restant"), ("mens", "Mensualité du financement")]
+    x, ly = X0, 4
+    for col, lab in leg:
+        larg = 16 + len(lab) * 6.1
+        if x > X0 and x + larg > W:
+            x, ly = X0, ly + 18
+        if col == "mens":
+            out += f'<line x1="{x}" y1="{ly+5}" x2="{x+10}" y2="{ly+5}" stroke="{C["text"]}" stroke-width="2" stroke-dasharray="4 2"/>'
+        else:
+            out += f'<rect x="{x}" y="{ly}" width="10" height="10" rx="2" fill="{col}" fill-opacity="{.45 if col == C["tan"] else .9}"/>'
+        out += t(x + 16, ly + 9, lab, C["text"], 10.5, 600, "start")
+        x += larg + 18
+    ym = Y(mens)
+    for r in rows:                                           # une colonne par année : loyers financés, loyers directs, effort restant
+        y = r["annee"]; xa, xb = X(y - 1), X(y)
+        h_fin = Y0 - Y(r["fin"]); h_tot = Y0 - Y(r["total"])
+        out += f'<rect x="{xa:.1f}" y="{Y(r["fin"]):.1f}" width="{xb - xa + .4:.1f}" height="{h_fin:.1f}" fill="{C["lev"]}" fill-opacity=".85"/>'
+        if r["dir"] > 0.0001:
+            out += f'<rect x="{xa:.1f}" y="{Y(r["total"]):.1f}" width="{xb - xa + .4:.1f}" height="{h_tot - h_fin:.1f}" fill="{C["sage"]}" fill-opacity=".9"/>'
+        if r["total"] < mens:
+            out += f'<rect x="{xa:.1f}" y="{ym:.1f}" width="{xb - xa + .4:.1f}" height="{Y(r["total"]) - ym:.1f}" fill="{C["tan"]}" fill-opacity=".38"/>'
+    out += f'<line x1="{X0}" y1="{ym:.1f}" x2="{X1}" y2="{ym:.1f}" stroke="{C["text"]}" stroke-width="1.6" stroke-dasharray="5 3"/>'
+    out += t(X1, ym - 7, f"Mensualité {eur(round(mens))}", C["text"], 11, 700, "end")
+    r1, rD = rows[0], rows[-1]
+    if r1["effort"] > 0:
+        out += t(X0 + 4, ym - 8, f"Effort {eur(round(r1['effort']))}", C["tan"], 10.5, 700, "start")
+    out += t(X1, Y(rD["total"]) - 8, eur(round(rD["total"])), C["text"], 11, 700, "end")
+    if N:                                                    # colonne de l'année N : première année où les loyers couvrent la mensualité
+        xa, xb = X(N - 1), X(N)
+        out += f'<rect x="{xa:.1f}" y="{Y(rows[N - 1]["total"]):.1f}" width="{xb - xa:.1f}" height="{Y0 - Y(rows[N - 1]["total"]):.1f}" fill="none" stroke="{C["text"]}" stroke-width="1.8"/>'
+        out += t((xa + xb) / 2, Y0 + 30, f"{N}<tspan dy='-4' font-size='8'>e</tspan><tspan dy='4'> année</tspan>", C["text"], 11, 700)
+    for y in sorted(set([1, D] + list(range(5, D, 5)))):     # axe : centre de l'année y
+        if N and abs(y - N) <= 1 and y not in (1, D):
+            continue
+        out += t(X(y - 0.5), Y0 + 16, f"{y}\u00a0{'an' if y == 1 else 'ans'}", C["muted"], 10.5)
+    return f'<svg width="{W}" height="{H}" viewBox="0 0 {W} {H}" shape-rendering="crispEdges">{out}</svg>'
+
+
+def page_relais(d):
+    R = relais(d)
+    rows, mens, N = R["rows"], R["mens"], R["N"]
+    D = len(rows)
+    hsd = d["has_sd"] and any(r["dir"] > 0.0001 for r in rows)
+    e1, eD = round(rows[0]["effort"]), round(rows[-1]["effort"])
+    scpi_pl = "tes SCPI" if d["has_sd"] else "ta SCPI"
+    if N:
+        lead = (f"Chaque année, les loyers de {scpi_pl} augmentent alors que la mensualité reste la même. À partir de la {N}<sup>e</sup>&nbsp;année, "
+                f"ces loyers couvrent à eux seuls la mensualité&nbsp;: ton effort disparaît.")
+        k2v, k2s = f"Dès la {N}<sup style='font-size:15px'>e</sup>&nbsp;année", "ton effort tombe à 0&nbsp;€"
+    else:
+        lead = (f"Chaque année, les loyers de {scpi_pl} augmentent alors que la mensualité reste la même&nbsp;: "
+                f"ton effort passe de {eur(e1)} à {eur(eD)} par mois sur la durée du financement.")
+        k2v, k2s = "Pas avant la fin", f"l’effort passe de {eur(e1)} à {eur(eD)} par mois"
+    num_st = "font-family:'Bodoni Moda',serif;font-size:27px;margin-top:6px;line-height:1.1"
+    def kpi(lbl, val, sub, col):
+        return f'<div class="card" style="padding:14px 16px"><div class="lbl" style="color:{col}">{lbl}</div><div style="{num_st}">{val}</div><div class="note" style="margin-top:4px">{sub}</div></div>'
+    kpis = ('<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:28px">'
+            + kpi("Loyers perçus = mensualité du financement", k2v, k2s, C["lev"])
+            + kpi(f"Loyers perçus dans {D} ans", f"{eur(round(rows[-1]['total']))}/mois", "au terme du financement", C["sage"]) + "</div>")
+    inner = f"""
+<h2 style="font-size:41px;line-height:1.04;text-wrap:balance">Quand tes loyers prennent le relais.</h2>
+<p class="lead">{lead}</p>
+<div class="rule"></div>
+{kpis}
+<div class="card" style="margin-top:20px;padding:16px 14px 6px"><div class="lbl" style="color:var(--gold);margin:0 0 8px 6px">Ta mensualité face à tes loyers, mois par mois</div>{relais_chart(R)}</div>
+"""
+    return shell(6, 2, inner, d)
+
+
 # ------------------------------------------------------------------ page 7
 def page7(d):
     h = d["hyp"]
@@ -974,7 +1059,7 @@ def page8(d):
 
 def build(d=DATA, out="out/maquette.html"):
     pages = ([page1(d), page2(d), page3(d)] + ([page4(d)] if d["page_effort"] else []) + [page5(d)]
-             + ([page6(d)] if d.get('financement') else []) + [page7(d), page8(d)])
+             + ([page6(d)] if d.get('financement') else []) + ([page_relais(d)] if d.get("page_relais") else []) + [page7(d), page8(d)])
     pages = [p.replace("@@IDX@@", str(i + 1)).replace("@@TOTAL@@", str(len(pages))) for i, p in enumerate(pages)]
     # titres à ne pas laisser déborder (prénom long) : la taille se réduit à l'impression, sans effet si ça tient
     fit = "<script>document.fonts.ready.then(()=>document.querySelectorAll('[data-fit]').forEach(e=>{const m=e.parentElement.clientWidth;let f=parseFloat(getComputedStyle(e).fontSize);while(e.scrollWidth>m+4&&f>26){f-=0.5;e.style.fontSize=f+'px';}}));</script>"
