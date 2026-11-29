@@ -680,8 +680,7 @@ def chart5(sim, d):
     yy = 34 + len(items) * 30
     out += f'<line x1="{lx}" y1="{yy+5}" x2="{lx+11}" y2="{yy+5}" stroke="{C["text"]}" stroke-width="1.6" stroke-dasharray="4 2"/>' + t(lx + 19, yy + 9.5, "Effort réel cumulé", C["text"], 11, 600, "start")
     if loyers:                                               # intitulé unique de la ligne de montants, dans la colonne de la légende
-        out += (t(lx, base + 40, "Revenu passif", C["sage"], 12.5, 700, "start") + t(lx, base + 55, "mensuel estimé", C["muted"], 10.5, 600, "start")
-                + t(lx, base + 69, "(loyers de tes SCPI)", C["muted"], 10.5, 600, "start"))
+        out += t(lx, base + 40, "Revenu passif", C["sage"], 12.5, 700, "start") + t(lx, base + 56, "(loyers SCPI)", C["sage"], 12.5, 700, "start")
     ha = base + 10 + (46 if loyers else 0)
     return f'<svg width="{W}" height="{ha}" viewBox="0 20 {W} {ha}">{out}</svg>'
 

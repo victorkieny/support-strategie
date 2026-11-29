@@ -1,4 +1,4 @@
-"""Test des loyers « Revenu passif mensuel estimé » sous chaque barre de la page 5 (un par horizon) : loyer mensuel net de la SCPI en direct à chaque horizon (valeur du simulateur :
+"""Test des loyers « Revenu passif (loyers SCPI) » sous chaque barre de la page 5 (un par horizon) : loyer mensuel net de la SCPI en direct à chaque horizon (valeur du simulateur :
 loyers perçus, ou loyers générés par le capital quand ils sont réinvestis). Présentes sans financement avec SCPI en direct, absentes avec financement
 retenu ou sans SCPI en direct. Contrôles : montants du PDF = modèle arrondi à 10 € ; identité loyer = 4,4 % x capital SCPI / 12 sans réinvestissement ;
 mode réinvesti : loyer > mode perçu (même client) ; absence dans les autres cas.
