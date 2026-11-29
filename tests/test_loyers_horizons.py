@@ -1,4 +1,4 @@
-"""Test des loyers « tes loyers SCPI » sous chaque barre de la page 5 (un par horizon) : loyer mensuel net de la SCPI en direct à chaque horizon (valeur du simulateur :
+"""Test des loyers « Revenu passif mensuel estimé » sous chaque barre de la page 5 (un par horizon) : loyer mensuel net de la SCPI en direct à chaque horizon (valeur du simulateur :
 loyers perçus, ou loyers générés par le capital quand ils sont réinvestis). Présentes sans financement avec SCPI en direct, absentes avec financement
 retenu ou sans SCPI en direct. Contrôles : montants du PDF = modèle arrondi à 10 € ; identité loyer = 4,4 % x capital SCPI / 12 sans réinvestissement ;
 mode réinvesti : loyer > mode perçu (même client) ; absence dans les autres cas.
@@ -20,7 +20,8 @@ def montants_pdf(c, tmp):
     p = os.path.join(tmp, [x for x in os.listdir(tmp) if x.endswith(".pdf")][0])
     txt = subprocess.run(["pdftotext", "-layout", p, "-"], capture_output=True, text=True).stdout.replace(" ", " ")
     os.remove(p)
-    return [int(re.sub(r"\s", "", m)) for m in re.findall(r"≈\s*([\d ]+?)\s*€\s*/mois", txt)], None
+    txt = next(pg for pg in txt.split("\f") if "patrimoine peut devenir" in pg)       # la page 5 seule (« + 250 €/mois » existe aussi page 3)
+    return [int(re.sub(r"\s", "", m)) for m in re.findall(r"\+\s*([\d ]+?)\s*€\s*/mois", txt)], None
 
 ko = {}
 with tempfile.TemporaryDirectory() as tmp:
@@ -45,7 +46,7 @@ with tempfile.TemporaryDirectory() as tmp:
     import build
     for nom, doit in (("client_exemple.json", False), ("client_av_seule_exemple.json", False), ("client_sans_financement_sans_per_exemple.json", True)):
         cx = charge(nom); dx = model.prepare(cx, version="29/11/2026")
-        if ("tes loyers SCPI" in build.page5(dx)) != doit:
+        if ("Revenu passif" in build.page5(dx)) != doit:
             ko["presence:" + nom] = f"cartes attendues : {doit}"
 print("OK" if not ko else f"ÉCART : {ko}")
 sys.exit(1 if ko else 0)
