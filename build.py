@@ -194,16 +194,22 @@ def page2(d):
     hf = bool(d.get("financement"))
     n_env0 = 1 + int(d["has_sd"]) + (1 if hp else 0) + (1 if hf else 0)
     env_txt = {1: "Une enveloppe, un rôle", 2: "Deux enveloppes, deux rôles", 3: "Trois enveloppes, trois rôles", 4: "Quatre enveloppes, quatre rôles"}[n_env0]
-    tot = prec + inv
+    ae = d.get("av_exist")           # assurance-vie déjà constituée : comptée dans l'épargne disponible et l'épargne à investir
+    tot = prec + inv + (ae["total"] if ae else 0)
+    inv_aff = inv + (ae["total"] if ae else 0)
     W = 698
     cl, cr = 175, 523          # centres des deux blocs (épargne de précaution / épargne à investir)
     boxes = f"""
-<div class="nb" style="left:249px;top:0;width:200px;height:68px;background:var(--text);color:#2a251f"><div class="a" style="font-size:23px">{eur(tot)}</div><div class="c" style="font-size:9px;letter-spacing:.14em;text-transform:uppercase;font-weight:600">ton épargne</div></div>
+<div class="nb" style="left:249px;top:0;width:200px;height:68px;background:var(--text);color:#2a251f"><div class="a" style="font-size:23px">{eur(tot)}</div><div class="c" style="font-size:9px;letter-spacing:.14em;text-transform:uppercase;font-weight:600">{"ton épargne disponible" if ae else "ton épargne"}</div></div>
 <div class="nb" style="left:{cl-135}px;top:150px;width:270px;height:96px;background:var(--card);border:1.5px solid {C['prec']}"><div class="a" style="color:{C['prec']}">{eur(prec)}</div><div class="b" style="color:{C['prec']}">Épargne de précaution</div><div class="c">{s["precaution"].get("texte") or (lab + ", pour les imprévus, vacances et envies à court terme")}</div></div>
-<div class="nb" style="left:{cr-135}px;top:150px;width:270px;height:96px;background:rgba(180,152,104,.16);border:1.5px solid {C['gold']}"><div class="a" style="color:{C['gold']}">{eur(inv)}</div><div class="b" style="color:{C['gold']}">Épargne à investir</div><div class="c">{env_txt}</div></div>
+<div class="nb" style="left:{cr-135}px;top:150px;width:270px;height:96px;background:rgba(180,152,104,.16);border:1.5px solid {C['gold']}"><div class="a" style="color:{C['gold']}">{eur(inv_aff)}</div><div class="b" style="color:{C['gold']}">Épargne à investir</div><div class="c">{env_txt}</div></div>
 """
     hsd = d["has_sd"]
-    items = [(C["gold"], "Capitalisante", "Assurance-vie", eur(d["av"]["initial"]), "reste disponible")]
+    if ae:
+        av_sub = "reste disponible<br>" + " · ".join(f"{p['libelle']}&nbsp;{eur(p['montant'])}" for p in ae["detail"])
+        items = [(C["gold"], "Capitalisante", "Assurance-vie", eur(d["av"]["initial"] + ae["total"]), av_sub)]
+    else:
+        items = [(C["gold"], "Capitalisante", "Assurance-vie", eur(d["av"]["initial"]), "reste disponible")]
     if hsd:
         items.append((C["sage"], "Distribuante", "SCPI en direct", eur(d["scpi"]["initial"]), "verse des loyers"))
     if hp:
@@ -243,6 +249,11 @@ def page2(d):
         lead2 = "Ton épargne de précaution couvre le court terme, " + ("tes fondations construisent" if nf > 1 else "ta fondation construit") + " un patrimoine qui rayonne sur le long terme, " + ("et les leviers l’amplifient." if nl > 1 else "et le levier l’amplifie.")
     else:
         lead2 = "Ton épargne de précaution couvre le court terme, et " + ("tes fondations construisent" if nf > 1 else "ta fondation construit") + " un patrimoine qui rayonne sur le long terme."
+    if ae:
+        ailleurs = " ailleurs" + (" en SCPI" if (hsd and d["av"]["initial"] == 0 and not hp and not hf) else "")
+        ici_txt = f"Ici, {eur(prec)} sont épargnés, {eur(ae['total'])} restent investis en assurance-vie et {eur(inv)} sont investis{ailleurs}."
+    else:
+        ici_txt = f"Ici, {eur(prec)} sont épargnés et {eur(inv)} sont investis."
     inner = f"""
 <h2 style="font-size:41px;line-height:1.04;text-wrap:balance">{titre}</h2>
 <p class="lead">{lead2}</p>
@@ -250,7 +261,7 @@ def page2(d):
 <div style="position:relative;width:{W}px;height:565px;margin-top:22px">{ar}{boxes}{row3}</div>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px">
   <div class="card" style="--c:{C['prec']}"><div class="lbl" style="color:{C['prec']}">Épargne de précaution</div><p style="margin-top:6px">{eur(prec)} restent disponibles instantanément sur ton {lab}. C’est un matelas de sécurité, disponible tout de suite mais peu rémunéré.<br>C’est de l’épargne, pas un investissement.</p></div>
-  <div class="card" style="--c:{C['gold']}"><div class="lbl" style="color:{C['gold']}">Épargner, puis investir</div><p style="margin-top:6px">Épargner, c’est mettre de côté. Investir, c’est donner un rôle précis à chaque euro, pour que ça rayonne sur ton quotidien, pour toi et tes proches.<br>Ici, {eur(prec)} sont épargnés et {eur(inv)} sont investis.</p></div>
+  <div class="card" style="--c:{C['gold']}"><div class="lbl" style="color:{C['gold']}">Épargner, puis investir</div><p style="margin-top:6px">Épargner, c’est mettre de côté. Investir, c’est donner un rôle précis à chaque euro, pour que ça rayonne sur ton quotidien, pour toi et tes proches.<br>{ici_txt}</p></div>
 </div>
 """
     return shell(2, 1, inner, d)
@@ -280,7 +291,8 @@ def page3(d):
     md = bool(d.get("mensuel_texte"))        # versements mensuels encore à définir (champ client) : pas de « + 0 €/mois », « à définir » dans le tableau
     _mois = lambda m: "" if (md and not m) else f" + {num(m)}\u00a0€/mois"
     cards = [
-        (C["gold"], "Capitalisante", "Assurance-vie", f"{eur(d['av']['initial'])}{_mois(d['av']['mensuel'])}",
+        (C["gold"], "Capitalisante", "Assurance-vie",
+         (f"{eur(d['av_exist']['total'])} déjà constitués" if d.get("av_cache") else f"{eur(d['av_exist']['total'] + d['av']['initial'])}{_mois(d['av']['mensuel'])}") if d.get("av_exist") else f"{eur(d['av']['initial'])}{_mois(d['av']['mensuel'])}",
          "Rentabiliser ton capital, tout en le gardant disponible.",
          "Unités de compte : le capital n’est pas garanti."),
         (C["sage"], "Distribuante", "SCPI en direct", f"{eur(d['scpi']['initial'])}{_mois(d['scpi']['mensuel'])}",
@@ -321,6 +333,8 @@ def page3(d):
             ("PER", C["blue"], d["per"]["initial"], d["per"]["mensuel"])]
     if hf:
         rows.append(("SCPI en financement", C["lev"], f["apport"], f["effort"]))
+    if d.get("av_cache"):            # assurance-vie déjà constituée, aucun versement nouveau : pas de ligne à 0 €
+        rows = [r for r in rows if r[0] != "Assurance-vie"]
     if not d.get("has_per", True):
         rows = [r for r in rows if r[0] != "PER"]
     if not d["has_sd"]:
@@ -625,6 +639,8 @@ def chart5(sim, d):
         out += t(x + bw / 2, base + 19, f"{y} ans", C["text"], 11.5, 600)
     lx = 468
     items = [("Assurance-vie", C["gold"]), ("PER", C["blue"]), ("SCPI en financement", C["lev"]), ("SCPI en direct", C["sage"])]
+    if d.get("av_cache"):            # l'assurance-vie déjà constituée n'est pas nommée dans l'évolution du patrimoine
+        items = [x for x in items if x[0] != "Assurance-vie"]
     if not d.get("has_per", True):
         items = [x for x in items if x[0] != "PER"]
     if not d.get("financement"):
@@ -808,7 +824,8 @@ def page7(d):
     # frise toujours centrée sur la page : la validation et la dernière souscription sont à égale distance des bords,
     # les étapes intermédiaires sont réparties à intervalles réguliers (3 ou 4 étapes selon le PER)
     ds = d.get("deja_souscrit") if not hf else None
-    n_et = max(1 + int(d["has_sd"]) + int(hp) + 1, 3 if hf else 2) + (1 if ds else 0)
+    av_on = not d.get("av_cache")
+    n_et = max(1 + int(d["has_sd"]) + int(hp) + int(av_on), 3 if hf else 2) + (1 if ds else 0)
     marge = 78
     px = [marge + k * (W - 2 * marge) / (n_et - 1) for k in range(n_et)]
     x1, xa = px[0], px[1:]
@@ -816,7 +833,8 @@ def page7(d):
     top = [(C["sage"], "SCPI en direct", f"{eur(d['scpi']['initial'])}<br>+ {num(d['scpi']['mensuel'])}\u00a0€/mois")] if d["has_sd"] else []
     if hp:
         top.append((C["blue"], "PER", f"{eur(d['per']['initial'])}<br>+ {num(d['per']['mensuel'])}\u00a0€/mois<br><b style='color:{C['blue']}'>avant le 31/12</b>"))
-    top.append((C["gold"], "Assurance-vie", f"{eur(d['av']['initial'])}<br>+ {num(d['av']['mensuel'])}\u00a0€/mois"))
+    if av_on:
+        top.append((C["gold"], "Assurance-vie", f"{eur(d['av']['initial'])}<br>+ {num(d['av']['mensuel'])}\u00a0€/mois"))
     if ds:    # souscriptions déjà faites : mention « Signé » sous chaque enveloppe
         top = [(c_, t1_, t2_.replace("<br>+ 0\u00a0€/mois", "") + f"<br><b style='color:#86a08a'>✓ Signé</b>") for c_, t1_, t2_ in top]
     n_top = len(top)
@@ -862,7 +880,7 @@ def page7(d):
     scpi_r = " Les SCPI sont un placement immobilier de long terme&nbsp;: capital, revenus et liquidité non garantis." if (hsd or hf) else ""
     sav_items = [
         (None, "Ce document est une simulation pédagogique. Les rendements indiqués sont des hypothèses&nbsp;: ils ne sont pas garantis et les performances passées ne préjugent pas des performances futures."),
-        ("Hypothèses", f"Assurance-vie{' et PER' if hp else ''}&nbsp;: {pct(h['taux_av_per'])}&nbsp;%/an.{scpi_h}{fin_h}{reval_h}{fin_t}{per_txt}"),
+        ("Hypothèses", (f"Assurance-vie{' et PER' if hp else ''}&nbsp;: {pct(h['taux_av_per'])}&nbsp;%/an." if av_on else (f"PER&nbsp;: {pct(h['taux_av_per'])}&nbsp;%/an." if hp else "")) + f"{scpi_h}{fin_h}{reval_h}{fin_t}{per_txt}"),
         ("Risques", f"Les unités de compte de l’assurance-vie{' et du PER' if hp else ''} présentent un risque de perte en capital.{scpi_r}"),
         ("Financement et souscription", "Toute opération de crédit est soumise à l’acceptation du prêteur ; aucun engagement de financement n’est pris dans ce document. Aucune souscription n’est réalisée sans ta validation préalable et la remise des documents réglementaires (document d’entrée en relation, recueil d’informations, profil investisseur)."),
     ]
