@@ -1,6 +1,6 @@
 """Maquette — document « Stratégie patrimoniale » (HTML -> PDF). Données fictives, charte des slides de Victor."""
 import sys
-from model import DATA, eur, num, simulate, vases, evolution, evolution_reinv
+from model import DATA, eur, num, simulate, vases, evolution, evolution_reinv, loyer_mensuel_scpi
 
 C = dict(bg="#2a251f", card="#332d26", card2="#3b352d", line="#4a4339", text="#f1eee7", muted="#8e8a83",
          gold="#b49868", tan="#c3af8d", blue="#758aa4", prec="#9aa3ad", sage="#86a08a", lev="#5b9a6b")
@@ -637,6 +637,7 @@ def chart5(sim, d):
     W, base = 620, 300
     hzs = tuple(d.get("horizons", (10, 20, 30)))
     hz = {y: sim[y] for y in hzs}
+    loyers = bool(d["has_sd"] and not d.get("fin"))          # sans financement : avec un financement, les loyers de la SCPI financée après le prêt ne sont pas modélisés
     mx = max(v["total"] for v in hz.values())
     S = 250 / mx
     bw = 112
@@ -644,6 +645,9 @@ def chart5(sim, d):
     xs = [30 + i * step for i in range(len(hzs))]
     t = lambda x, y, s, col=C["text"], sz=11, w=600, a="middle": f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="{a}" fill="{col}" font-size="{sz}" font-weight="{w}" font-family="Inter">{s}</text>'
     out = f'<line x1="0" y1="{base}" x2="{W}" y2="{base}" stroke="{C["line"]}"/>'
+    if loyers:                                               # bandeau continu sous les barres : relie les montants à l'intitulé, aux couleurs de la SCPI en direct
+        out += (f'<rect x="{xs[0]-12}" y="{base+28}" width="{W-xs[0]+6}" height="40" rx="9" fill="{C["sage"]}" fill-opacity=".12" stroke="{C["sage"]}" stroke-opacity=".45"/>'
+                f'<line x1="452" y1="{base+36}" x2="452" y2="{base+60}" stroke="{C["sage"]}" stroke-opacity=".45"/>')
     for x, (y, v) in zip(xs, hz.items()):
         a = 0
         yp = base - v["poche"] * S
@@ -662,6 +666,9 @@ def chart5(sim, d):
         out += t(x + bw / 2, base - v["total"] * S - 9, f"{round(v['total']/1000):,} k€".replace(",", "\u202f"), C["text"], 13, 700)
         out += f'<line x1="{x-8}" y1="{yp:.1f}" x2="{x+bw+8}" y2="{yp:.1f}" stroke="{C["text"]}" stroke-width="1.6" stroke-dasharray="5 3"/>'
         out += t(x + bw / 2, base + 19, f"Dans {y} ans", C["text"], 11.5, 600)
+        if loyers:                                           # loyer mensuel net de la SCPI en direct à cet horizon, dans la colonne de la barre
+            lm = f"+{eur(round(loyer_mensuel_scpi(v, d), -1))}/mois"
+            out += t(x + bw / 2, base + 52.5, lm, C["sage"], 13, 700)
     lx = 468
     items = [("Assurance-vie", C["gold"]), ("PER", C["blue"]), ("SCPI en financement", C["lev"]), ("SCPI en direct", C["sage"])]
     if not d.get("has_per", True):
@@ -675,7 +682,11 @@ def chart5(sim, d):
         out += f'<rect x="{lx}" y="{yy}" width="11" height="11" rx="2" fill="{col}"/>' + t(lx + 19, yy + 9.5, n, C["text"], 11, 600, "start")
     yy = 34 + len(items) * 30
     out += f'<line x1="{lx}" y1="{yy+5}" x2="{lx+11}" y2="{yy+5}" stroke="{C["text"]}" stroke-width="1.6" stroke-dasharray="4 2"/>' + t(lx + 19, yy + 9.5, "Effort réel cumulé", C["text"], 11, 600, "start")
-    return f'<svg width="{W}" height="{base+10}" viewBox="0 20 {W} {base+10}">{out}</svg>'
+    if loyers:                                               # intitulé unique de la ligne de montants, dans la colonne de la légende
+        out += (f'<rect x="{lx}" y="{base+37}" width="11" height="11" rx="2" fill="{C["sage"]}"/>'
+                + t(lx + 19, base + 46.5, "Revenu passif", C["sage"], 13, 700, "start") + t(lx + 19, base + 61, "(loyers SCPI)", C["sage"], 13, 700, "start"))
+    ha = base + 10 + (62 if loyers else 0)
+    return f'<svg width="{W}" height="{ha}" viewBox="0 20 {W} {ha}">{out}</svg>'
 
 
 def curve(sim, d):
