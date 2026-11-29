@@ -78,6 +78,9 @@ def valider(c):
     h = c.get("horizons", [10, 20, 30])
     if not (2 <= len(h) <= 3 and list(h) == sorted(set(h))):
         E.append("horizons : 2 ou 3 valeurs strictement croissantes")
+    mq = c.get("mise_en_place", {}).get("masquer_page")
+    if mq is not None and not isinstance(mq, bool):
+        E.append("mise_en_place.masquer_page : true ou false (true retire la page « mise en place »), ou champ absent")
     hc = c.get("horizon_courbe")
     if hc is not None and not (isinstance(hc, int) and max(h) <= hc <= 50):
         E.append("horizon_courbe : entier entre le dernier horizon et 50 ans (courbe de la page 5), ou champ absent")
@@ -96,7 +99,7 @@ def valider(c):
 def controles_pdf(pdf, d, retenu):
     E, W = [], []
     n = int(re.search(r"Pages:\s+(\d+)", subprocess.run(["pdfinfo", pdf], capture_output=True, text=True).stdout).group(1))
-    attendu = 6 + (1 if retenu else 0) + (1 if d["page_effort"] else 0) + (1 if d.get("page_relais") else 0)     # 6 pages de base + financement + effort réel + relais
+    attendu = 6 + (1 if retenu else 0) + (1 if d["page_effort"] else 0) + (1 if d.get("page_relais") else 0) - (1 if d.get("sans_mise_en_place") else 0)     # 6 pages de base + financement + effort réel + relais - mise en place retirée
     if n != attendu:
         E.append(f"{n} pages au lieu de {attendu}")
     txt = subprocess.run(["pdftotext", "-layout", pdf, "-"], capture_output=True, text=True).stdout

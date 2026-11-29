@@ -93,7 +93,8 @@ def titre_html(lignes):
 
 def shell(idx, nav_on, inner, d, total=None):
     # numérotation « x/N » posée à l'assemblage (pages facultatives : financement, effort réel)
-    nav = "".join(f'<span class="{"on" if i == nav_on else ""}"><b>0{i+1}</b>{n}</span>' for i, n in enumerate(NAV))
+    navs = NAV[:-1] if d.get("sans_mise_en_place") else NAV      # page « mise en place » retirée : pas d'onglet qui n'y mène pas
+    nav = "".join(f'<span class="{"on" if i == nav_on else ""}"><b>0{i+1}</b>{n}</span>' for i, n in enumerate(navs))
     # pastille centrale du pied de page : données fictives (exemples) > « Brouillon » > rien (version finale)
     mq = "Maquette · données fictives" if d.get("fictif") else ("Brouillon" if d.get("passe") == "brouillon" else "")
     mq_html = f'<span class="mq">{mq}</span>' if mq else "<span></span>"
@@ -934,6 +935,38 @@ def page_relais(d):
     return shell(6, 2, inner, d)
 
 
+def savoir_html(d, marge=28):
+    """Bloc « À savoir » (simulation pédagogique, hypothèses, risques, souscription) : en bas de la page « mise en place »,
+    ou en haut de la dernière page quand la page « mise en place » est retirée (mise_en_place.masquer_page)."""
+    h = d["hyp"]
+    f = d["fin"]
+    hf = bool(f)
+    hp = d.get("has_per", True)
+    av_on = not d.get("av_cache")
+    pc = lambda x: str(round(x * 100, 1)).replace(".", ",").replace(",0", "")
+    pct = lambda x: pc(x)
+    pc2 = lambda x: ("%g" % round(x * 100, 2)).replace(".", ",")
+    fin_txt = (f"{eur(f['emprunte'])} sur {f['duree']} ans, " + (f"taux d’intérêt {pc2(f['taux'])}&nbsp;% (hors assurance), assurance {pc2(f['assurance'])}&nbsp;%/an" if f["assurance"] else f"TAEG {pc2(f['taux'])}&nbsp;%")) if hf else ""
+    fin_h = f" SCPI en financement&nbsp;: {pct(f['loyers_taux_simu'])}&nbsp;%/an, non imposés pendant le financement (grâce aux charges déductibles), puis imposés à {int(h['fiscalite_comptant']*100)} % une fois le financement remboursé." if hf else ""
+    fin_t = f" Financement&nbsp;: {fin_txt}." if hf else ""
+    per_txt = f" Économie d’impôt du PER calculée avec une tranche marginale (TMI) de {int(d['leviers']['tmi']*100)}&nbsp;%." if hp else ""
+    hsd = d["has_sd"]
+    scpi_h = f" SCPI en direct&nbsp;: {pct(h['scpi_brut'])}&nbsp;%/an de loyers, imposés à {int(h['fiscalite_comptant']*100)}&nbsp;% (fiscalité européenne)" + (", puis réinvestis." if d["reinv"] else (f", perçus jusqu’à la {d['bascule']}<sup>e</sup>&nbsp;année (équilibre du financement), puis réinvestis pour les versements suivants jusqu’à la fin du financement, tous les loyers étant perçus ensuite." if d.get("reinv_apres") else ".")) if hsd else ""
+    reval_h = f" Parts revalorisées de {pct(h['scpi_reval'])}&nbsp;%/an." if (hsd or hf) else ""
+    scpi_r = " Les SCPI sont un placement immobilier de long terme&nbsp;: capital, revenus et liquidité non garantis." if (hsd or hf) else ""
+    sav_items = [
+        (None, "Ce document est une simulation pédagogique. Les rendements indiqués sont des hypothèses&nbsp;: ils ne sont pas garantis et les performances passées ne préjugent pas des performances futures."),
+        ("Hypothèses", (f"Assurance-vie{' et PER' if hp else ''}&nbsp;: {pct(h['taux_av_per'])}&nbsp;%/an." if (av_on or d.get("av_exist")) else (f"PER&nbsp;: {pct(h['taux_av_per'])}&nbsp;%/an." if hp else "")) + f"{scpi_h}{fin_h}{reval_h}{fin_t}{per_txt}"),
+        ("Risques", f"Les unités de compte de l’assurance-vie{' et du PER' if hp else ''} présentent un risque de perte en capital.{scpi_r}"),
+        ("Financement et souscription", "Toute opération de crédit est soumise à l’acceptation du prêteur ; aucun engagement de financement n’est pris dans ce document. Aucune souscription n’est réalisée sans ta validation préalable et la remise des documents réglementaires (document d’entrée en relation, recueil d’informations, profil investisseur)."),
+    ]
+    if not hf:
+        sav_items[-1] = ("Souscription", "Aucune souscription n’est réalisée sans ta validation préalable et la remise des documents réglementaires (document d’entrée en relation, recueil d’informations, profil investisseur).")
+    sav = "".join(f'<p style="margin-top:{0 if k == 0 else 6}px;font-size:9.5px;line-height:1.5">' + (f'<b style="color:var(--tan);font-weight:600">{t} · </b>' if t else '') + f'{x}</p>' for k, (t, x) in enumerate(sav_items))
+    return f"""<div class="card" style="margin-top:{marge}px;padding:13px 20px;background:rgba(180,152,104,.08);border-color:rgba(180,152,104,.4)"><div class="lbl" style="color:var(--gold)">À savoir</div>
+<div style="margin-top:8px">{sav}</div></div>"""
+
+
 # ------------------------------------------------------------------ page 7
 def page7(d):
     h = d["hyp"]
@@ -989,28 +1022,9 @@ def page7(d):
         top = y + 26 if n != 1 else y + 26
         frise += f'<div style="position:absolute;left:{x-72}px;top:{top}px;width:144px;text-align:center"><div style="font-size:12px;font-weight:600">{t1}</div><div style="font-size:9.5px;color:var(--muted);line-height:1.45;margin-top:3px">{t2}</div></div>'
     frise += "</div>"
-    pct = lambda x: pc(x)
-    pc2 = lambda x: ("%g" % round(x * 100, 2)).replace(".", ",")
     an_rdv = d["date_rdv"].split()[-1]
     per_lead = f" À retenir&nbsp;: le PER est à mettre en place avant le 31&nbsp;décembre pour compter dès tes impôts {an_rdv}." if hp else ""
     lead_fin = ", tandis que la recherche de financement avance en parallèle" if hf else ""
-    fin_txt = (f"{eur(f['emprunte'])} sur {f['duree']} ans, " + (f"taux d’intérêt {pc2(f['taux'])}&nbsp;% (hors assurance), assurance {pc2(f['assurance'])}&nbsp;%/an" if f["assurance"] else f"TAEG {pc2(f['taux'])}&nbsp;%")) if hf else ""
-    fin_h = f" SCPI en financement&nbsp;: {pct(f['loyers_taux_simu'])}&nbsp;%/an, non imposés pendant le financement (grâce aux charges déductibles), puis imposés à {int(h['fiscalite_comptant']*100)} % une fois le financement remboursé." if hf else ""
-    fin_t = f" Financement&nbsp;: {fin_txt}." if hf else ""
-    per_txt = f" Économie d’impôt du PER calculée avec une tranche marginale (TMI) de {int(d['leviers']['tmi']*100)}&nbsp;%." if hp else ""
-    hsd = d["has_sd"]
-    scpi_h = f" SCPI en direct&nbsp;: {pct(h['scpi_brut'])}&nbsp;%/an de loyers, imposés à {int(h['fiscalite_comptant']*100)}&nbsp;% (fiscalité européenne)" + (", puis réinvestis." if d["reinv"] else (f", perçus jusqu’à la {d['bascule']}<sup>e</sup>&nbsp;année (équilibre du financement), puis réinvestis pour les versements suivants jusqu’à la fin du financement, tous les loyers étant perçus ensuite." if d.get("reinv_apres") else ".")) if hsd else ""
-    reval_h = f" Parts revalorisées de {pct(h['scpi_reval'])}&nbsp;%/an." if (hsd or hf) else ""
-    scpi_r = " Les SCPI sont un placement immobilier de long terme&nbsp;: capital, revenus et liquidité non garantis." if (hsd or hf) else ""
-    sav_items = [
-        (None, "Ce document est une simulation pédagogique. Les rendements indiqués sont des hypothèses&nbsp;: ils ne sont pas garantis et les performances passées ne préjugent pas des performances futures."),
-        ("Hypothèses", (f"Assurance-vie{' et PER' if hp else ''}&nbsp;: {pct(h['taux_av_per'])}&nbsp;%/an." if (av_on or d.get("av_exist")) else (f"PER&nbsp;: {pct(h['taux_av_per'])}&nbsp;%/an." if hp else "")) + f"{scpi_h}{fin_h}{reval_h}{fin_t}{per_txt}"),
-        ("Risques", f"Les unités de compte de l’assurance-vie{' et du PER' if hp else ''} présentent un risque de perte en capital.{scpi_r}"),
-        ("Financement et souscription", "Toute opération de crédit est soumise à l’acceptation du prêteur ; aucun engagement de financement n’est pris dans ce document. Aucune souscription n’est réalisée sans ta validation préalable et la remise des documents réglementaires (document d’entrée en relation, recueil d’informations, profil investisseur)."),
-    ]
-    if not hf:
-        sav_items[-1] = ("Souscription", "Aucune souscription n’est réalisée sans ta validation préalable et la remise des documents réglementaires (document d’entrée en relation, recueil d’informations, profil investisseur).")
-    sav = "".join(f'<p style="margin-top:{0 if k == 0 else 6}px;font-size:9.5px;line-height:1.5">' + (f'<b style="color:var(--tan);font-weight:600">{t} · </b>' if t else '') + f'{x}</p>' for k, (t, x) in enumerate(sav_items))
     stcol = {"À fournir": "var(--gold)", "À signer": "var(--blue)", "Reçu": "#86a08a"}
     docs_html = "".join(f'<tr><td style="padding:3.5px 14px 3.5px 0;border-top:1px solid rgba(255,255,255,.08);font-size:10.5px">{a}</td><td style="padding:3.5px 0;border-top:1px solid rgba(255,255,255,.08);font-size:10px;font-weight:600;white-space:nowrap;color:{stcol[b]}">{"✓ " if b == "Reçu" else ""}{b}</td></tr>' for a, b in docs_rows(d))
     lead7 = ("Les versements initiaux sont lancés. Prochaine étape, les versements programmés mensuels." if ds
@@ -1021,8 +1035,7 @@ def page7(d):
 <div class="rule"></div>
 <div style="margin-top:18px">{frise}</div>
 <div class="card" style="margin-top:34px;padding:14px 20px"><div class="lbl" style="color:var(--gold)">À préparer</div><table style="margin-top:6px;width:100%"><tr><td class="lbl" style="font-size:8.5px;padding-bottom:4px">Document</td><td class="lbl" style="font-size:8.5px;padding-bottom:4px;width:1%;white-space:nowrap">Statut</td></tr>{docs_html}</table></div>
-<div class="card" style="margin-top:28px;padding:13px 20px;background:rgba(180,152,104,.08);border-color:rgba(180,152,104,.4)"><div class="lbl" style="color:var(--gold)">À savoir</div>
-<div style="margin-top:8px">{sav}</div></div>
+{savoir_html(d)}
 """
     return shell(7 if hf else 6, 3, inner, d)
 
@@ -1051,7 +1064,18 @@ def page8(d):
             "Assurance Responsabilité Civile Professionnelle conforme au Code des Assurances&nbsp;: N°&nbsp;7400023129",
             "Compagnie ZURICH INSURANCE PLC – 112, avenue de Wagram 75017 PARIS")
     )
-    inner = f"""
+    if d.get("sans_mise_en_place"):     # le bloc « À savoir » de la page retirée passe en haut ; le reste reste centré dans l'espace restant
+        inner = f"""
+<div style="height:900px;display:flex;flex-direction:column">
+{savoir_html(d, 0)}
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center">
+{conf}
+<div style="width:56px;height:1px;background:var(--gold);opacity:.7;margin:34px 0 28px"></div>
+<div style="max-width:600px">{legal}</div>
+</div>
+</div>"""
+    else:
+        inner = f"""
 <div style="height:900px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center">
 {conf}
 <div style="width:56px;height:1px;background:var(--gold);opacity:.7;margin:34px 0 28px"></div>
@@ -1062,7 +1086,7 @@ def page8(d):
 
 def build(d=DATA, out="out/maquette.html"):
     pages = ([page1(d), page2(d), page3(d)] + ([page4(d)] if d["page_effort"] else []) + [page5(d)]
-             + ([page6(d)] if d.get('financement') else []) + ([page_relais(d)] if d.get("page_relais") else []) + [page7(d), page8(d)])
+             + ([page6(d)] if d.get('financement') else []) + ([page_relais(d)] if d.get("page_relais") else []) + ([] if d.get('sans_mise_en_place') else [page7(d)]) + [page8(d)])
     pages = [p.replace("@@IDX@@", str(i + 1)).replace("@@TOTAL@@", str(len(pages))) for i, p in enumerate(pages)]
     # titres à ne pas laisser déborder (prénom long) : la taille se réduit à l'impression, sans effet si ça tient
     fit = "<script>document.fonts.ready.then(()=>document.querySelectorAll('[data-fit]').forEach(e=>{const m=e.parentElement.clientWidth;let f=parseFloat(getComputedStyle(e).fontSize);while(e.scrollWidth>m+4&&f>26){f-=0.5;e.style.fontSize=f+'px';}}));</script>"
