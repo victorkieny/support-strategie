@@ -101,7 +101,7 @@ def simulate(d, horizons=(10, 20, 30)):
     fisc = d["hyp"]["fiscalite_comptant"]
     tmi = d["leviers"].get("tmi", 0)
     prog = d["av"]["mensuel"] + d["scpi"]["mensuel"] + d["per"]["mensuel"]
-    invest0 = d["situation"]["investir"]["montant"]
+    invest0 = d["situation"]["investir"]["montant"] + (d["av_exist"]["total"] if d.get("av_exist") else 0)   # AV déjà constituée : comptée comme versement initial
     loy_dir = loy_fin = 0.0
     out, series = {}, {}
     for y in range(1, H + 1):

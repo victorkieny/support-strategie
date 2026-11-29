@@ -319,7 +319,8 @@ def page3(d):
 <p style="font-size:11.5px;line-height:1.55;color:var(--text);min-height:36px">{role}</p>
 </div>"""
     # camembert : versement initial, mêmes montants que la colonne « Au départ » du tableau (apport du financement inclus)
-    parts = [(d["av"]["initial"], C["gold"], "Assurance-vie"), (d["scpi"]["initial"], C["sage"], "SCPI en direct"),
+    av0 = d["av"]["initial"] + (d["av_exist"]["total"] if d.get("av_exist") else 0)   # AV déjà constituée : photo de départ, comptée comme versement initial
+    parts = [(av0, C["gold"], "Assurance-vie"), (d["scpi"]["initial"], C["sage"], "SCPI en direct"),
              (d["per"]["initial"], C["blue"], "PER")]
     if hf:
         parts.append((f["apport"], C["lev"], "SCPI en financement"))
@@ -328,12 +329,12 @@ def page3(d):
     pie = f'<svg width="230" height="230" viewBox="0 0 260 260">{donut([(v, c) for v, c, _ in parts], 130, 130, 120, 70, tot)}' \
           f'<text x="130" y="139" text-anchor="middle" fill="{C["text"]}" font-size="25" font-family="Bodoni Moda">{num(tot)}\u00a0€</text></svg>'
     leg = "".join(f'<div style="display:flex;align-items:center;gap:8px;margin-top:7px"><span class="dc" style="background:{c};margin:0"></span><span style="font-size:11px;flex:1">{n}</span><span style="font-size:11px;color:var(--muted)">{eur(v)}</span></div>' for v, c, n in parts)
-    rows = [("Assurance-vie", C["gold"], d["av"]["initial"], d["av"]["mensuel"]),
+    rows = [("Assurance-vie", C["gold"], av0, d["av"]["mensuel"]),
             ("SCPI en direct", C["sage"], d["scpi"]["initial"], d["scpi"]["mensuel"]),
             ("PER", C["blue"], d["per"]["initial"], d["per"]["mensuel"])]
     if hf:
         rows.append(("SCPI en financement", C["lev"], f["apport"], f["effort"]))
-    if d.get("av_cache"):            # assurance-vie déjà constituée, aucun versement nouveau : pas de ligne à 0 €
+    if av0 == 0 and d["av"]["mensuel"] == 0:
         rows = [r for r in rows if r[0] != "Assurance-vie"]
     if not d.get("has_per", True):
         rows = [r for r in rows if r[0] != "PER"]
@@ -625,22 +626,24 @@ def chart5(sim, d):
     out = f'<line x1="0" y1="{base}" x2="{W}" y2="{base}" stroke="{C["line"]}"/>'
     for x, (y, v) in zip(xs, hz.items()):
         a = 0
+        yp = base - v["poche"] * S
         for key, col in (("scpi", C["sage"]), ("fin", C["lev"]), ("per", C["blue"]), ("av", C["gold"])):
             if v[key] <= 0:
                 continue                                 # enveloppe absente (sans PER, sans financement)
             h = v[key] * S
             out += f'<rect x="{x}" y="{base-(a+v[key])*S:.1f}" width="{bw}" height="{h:.1f}" fill="{col}" rx="2"/>'
             if h >= 9.5:
-                out += t(x + bw / 2, base - (a + v[key] / 2) * S + 3.5, eur(round(v[key], -2)), "#2a251f", 9.5 if h >= 14 else 8, 700)
+                ly = base - (a + v[key] / 2) * S + 3.5
+                if abs(ly - 3 - yp) < 7:             # le trait pointillé de l'effort réel barrerait le montant : on le décale au-dessus ou au-dessous du trait
+                    top, bot = base - (a + v[key]) * S, base - a * S
+                    ly = yp - 4 if yp - 4 - 8 >= top else (yp + 13 if yp + 13 <= bot else ly)
+                out += t(x + bw / 2, ly, eur(round(v[key], -2)), "#2a251f", 9.5 if h >= 14 else 8, 700)
             a += v[key]
         out += t(x + bw / 2, base - v["total"] * S - 9, f"{round(v['total']/1000):,} k€".replace(",", "\u202f"), C["text"], 13, 700)
-        yp = base - v["poche"] * S
         out += f'<line x1="{x-8}" y1="{yp:.1f}" x2="{x+bw+8}" y2="{yp:.1f}" stroke="{C["text"]}" stroke-width="1.6" stroke-dasharray="5 3"/>'
         out += t(x + bw / 2, base + 19, f"{y} ans", C["text"], 11.5, 600)
     lx = 468
     items = [("Assurance-vie", C["gold"]), ("PER", C["blue"]), ("SCPI en financement", C["lev"]), ("SCPI en direct", C["sage"])]
-    if d.get("av_cache"):            # l'assurance-vie déjà constituée n'est pas nommée dans l'évolution du patrimoine
-        items = [x for x in items if x[0] != "Assurance-vie"]
     if not d.get("has_per", True):
         items = [x for x in items if x[0] != "PER"]
     if not d.get("financement"):
@@ -880,7 +883,7 @@ def page7(d):
     scpi_r = " Les SCPI sont un placement immobilier de long terme&nbsp;: capital, revenus et liquidité non garantis." if (hsd or hf) else ""
     sav_items = [
         (None, "Ce document est une simulation pédagogique. Les rendements indiqués sont des hypothèses&nbsp;: ils ne sont pas garantis et les performances passées ne préjugent pas des performances futures."),
-        ("Hypothèses", (f"Assurance-vie{' et PER' if hp else ''}&nbsp;: {pct(h['taux_av_per'])}&nbsp;%/an." if av_on else (f"PER&nbsp;: {pct(h['taux_av_per'])}&nbsp;%/an." if hp else "")) + f"{scpi_h}{fin_h}{reval_h}{fin_t}{per_txt}"),
+        ("Hypothèses", (f"Assurance-vie{' et PER' if hp else ''}&nbsp;: {pct(h['taux_av_per'])}&nbsp;%/an." if (av_on or d.get("av_exist")) else (f"PER&nbsp;: {pct(h['taux_av_per'])}&nbsp;%/an." if hp else "")) + f"{scpi_h}{fin_h}{reval_h}{fin_t}{per_txt}"),
         ("Risques", f"Les unités de compte de l’assurance-vie{' et du PER' if hp else ''} présentent un risque de perte en capital.{scpi_r}"),
         ("Financement et souscription", "Toute opération de crédit est soumise à l’acceptation du prêteur ; aucun engagement de financement n’est pris dans ce document. Aucune souscription n’est réalisée sans ta validation préalable et la remise des documents réglementaires (document d’entrée en relation, recueil d’informations, profil investisseur)."),
     ]

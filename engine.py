@@ -39,7 +39,7 @@ def run_projection(d, horizon):
     ensure_simulateur()
     h = d["hyp"]
     q = {
-        "av": {"capitalInitial": d["av"]["initial"], "versementMensuel": d["av"]["mensuel"],
+        "av": {"capitalInitial": d["av"]["initial"] + (d["av_exist"]["total"] if d.get("av_exist") else 0), "versementMensuel": d["av"]["mensuel"],
                "rendement": round(h["taux_av_per"] * 100, 6), "dureeTotale": horizon},
         "per": {"capitalInitial": d["per"]["initial"], "versementMensuel": d["per"]["mensuel"],
                 "rendement": round(h["taux_av_per"] * 100, 6), "dureeTotale": horizon},

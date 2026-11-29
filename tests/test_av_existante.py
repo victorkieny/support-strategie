@@ -21,8 +21,15 @@ with tempfile.TemporaryDirectory() as tmp:
             ko.append(f"page 2 : « {att} » absent")
     if "62 000 € déjà constitués" not in p3.replace(" ", " ").replace(" ", " "):
         ko.append("page 3 : carte assurance-vie « déjà constitués » absente")
-    if "Assurance-vie" in p5 or "assurance-vie" in p5.lower():
-        ko.append("page 5 : assurance-vie nommée dans la projection")
-    if "Assurance-vie :" in p7 or "Assurance-vie" in p7.split("À préparer")[0]:
-        ko.append("dernière page : assurance-vie dans les étapes ou les hypothèses")
+    n = lambda t: t.replace("\u202f", " ").replace("\u00a0", " ")
+    if "Assurance-vie 62 000 €" not in n(p3) or "Total 72 000 €" not in n(p3):
+        ko.append("page 3 : l'assurance-vie existante doit figurer au départ (62 000 €, total 72 000 €, 0 €/mois)")
+    if "Assurance-vie" not in p5:
+        ko.append("page 5 : assurance-vie absente de la légende de projection")
+    avant_hyp = p7.split("Hypothèses")[0]
+    if "Assurance-vie" in avant_hyp.split("À préparer")[0]:
+        ko.append("dernière page : étape assurance-vie alors qu'aucun versement nouveau")
+    tout = n(" ".join(subprocess.run(["pdftotext", "-layout", pdf, "-"], capture_output=True, text=True).stdout.split()))
+    if "Assurance-vie : 5,5" not in tout:
+        ko.append("dernière page : hypothèse de l'assurance-vie (5,5 %/an) absente")
 print("OK" if not ko else f"ÉCART : {ko}")
