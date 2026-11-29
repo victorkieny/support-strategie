@@ -935,7 +935,7 @@ def page_relais(d):
     return shell(6, 2, inner, d)
 
 
-def savoir_html(d, marge=28):
+def savoir_html(d, marge=28, centre=False):
     """Bloc « À savoir » (simulation pédagogique, hypothèses, risques, souscription) : en bas de la page « mise en place »,
     ou en haut de la dernière page quand la page « mise en place » est retirée (mise_en_place.masquer_page)."""
     h = d["hyp"]
@@ -963,6 +963,10 @@ def savoir_html(d, marge=28):
     if not hf:
         sav_items[-1] = ("Souscription", "Aucune souscription n’est réalisée sans ta validation préalable et la remise des documents réglementaires (document d’entrée en relation, recueil d’informations, profil investisseur).")
     sav = "".join(f'<p style="margin-top:{0 if k == 0 else 6}px;font-size:9.5px;line-height:1.5">' + (f'<b style="color:var(--tan);font-weight:600">{t} · </b>' if t else '') + f'{x}</p>' for k, (t, x) in enumerate(sav_items))
+    if centre:      # dernière page : même largeur, même cadre et même alignement que le bloc « Confidentiel »
+        return f"""<div style="width:560px;border:1px solid rgba(180,152,104,.45);background:rgba(180,152,104,.07);border-radius:16px;padding:22px 34px 20px;margin-bottom:{marge}px">
+<div class="lbl" style="color:var(--gold);letter-spacing:.22em">À savoir</div>
+<div style="margin-top:10px">{sav}</div></div>"""
     return f"""<div class="card" style="margin-top:{marge}px;padding:13px 20px;background:rgba(180,152,104,.08);border-color:rgba(180,152,104,.4)"><div class="lbl" style="color:var(--gold)">À savoir</div>
 <div style="margin-top:8px">{sav}</div></div>"""
 
@@ -1064,15 +1068,13 @@ def page8(d):
             "Assurance Responsabilité Civile Professionnelle conforme au Code des Assurances&nbsp;: N°&nbsp;7400023129",
             "Compagnie ZURICH INSURANCE PLC – 112, avenue de Wagram 75017 PARIS")
     )
-    if d.get("sans_mise_en_place"):     # le bloc « À savoir » de la page retirée passe en haut ; le reste reste centré dans l'espace restant
+    if d.get("sans_mise_en_place"):     # le bloc « À savoir » de la page retirée passe au-dessus du bloc « Confidentiel » : même colonne centrée, même largeur
         inner = f"""
-<div style="height:900px;display:flex;flex-direction:column">
-{savoir_html(d, 0)}
-<div style="flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center">
+<div style="height:900px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center">
+{savoir_html(d, 22, centre=True)}
 {conf}
-<div style="width:56px;height:1px;background:var(--gold);opacity:.7;margin:34px 0 28px"></div>
+<div style="width:56px;height:1px;background:var(--gold);opacity:.7;margin:28px 0 24px"></div>
 <div style="max-width:600px">{legal}</div>
-</div>
 </div>"""
     else:
         inner = f"""
