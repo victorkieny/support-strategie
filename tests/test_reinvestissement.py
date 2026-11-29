@@ -11,7 +11,7 @@ import model
 
 CAS = {
     "client_reinvest_sans_financement_sans_per_exemple.json": dict(total30=469957, scpi30=222747, poche30=190000, loyers_mois30=0),
-    "client_reinvest_exemple.json": dict(total30=581000, scpi30=133071, poche30=168763, loyers_mois30=532),
+    "client_reinvest_exemple.json": dict(total30=581000, scpi30=133071, poche30=175087, loyers_mois30=426),
 }
 ko = {}
 for nom, a in CAS.items():

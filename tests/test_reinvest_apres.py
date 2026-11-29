@@ -39,9 +39,13 @@ else:
         prec = s[y - 1]["loyers"] if y > 1 else 0.0
         if abs((s[y]["loyers"] - prec) - 12 * (s[y]["loy_dir_mois"] + s[y]["loy_fin_mois"])) > 1e-6:
             ko[f"cumul_loyers:{y}"] = "loyers cumulés incohérents avec les loyers mensuels perçus"
-    for y in range(N_REF + 1, H + 1):                        # après N
+    duree = d["fin"]["duree"]
+    for y in range(N_REF + 1, duree + 1):                    # après N, pendant le financement
         if not (s[y]["loy_dir_mois"] < s0[y]["loy_dir_mois"] and s[y]["scpi"] > s0[y]["scpi"] and s[y]["reinv_mois"] > 0 and s[y]["total"] > s0[y]["total"]):
             ko[f"apres_N:{y}"] = "loyers perçus plus bas, capital et total plus hauts, loyers réinvestis > 0"
+    for y in range(duree + 1, H + 1):                        # prêt remboursé : tous les loyers sont perçus (la poche B ne réinvestit plus)
+        if not (s[y]["reinv_mois"] == 0 and s[y]["loy_dir_mois"] >= s0[y]["loy_dir_mois"] and s[y]["scpi"] > s0[y]["scpi"] and s[y]["total"] > s0[y]["total"]):
+            ko[f"apres_financement:{y}"] = "plus aucun loyer réinvesti ; loyers perçus >= mode false ; capital et total plus hauts"
     # l'équilibre tient : loyers perçus (poche A) + loyer de la SCPI financée >= mensualité, de N à la fin du financement
     r = engine.run_direct_apres_equilibre(d, H)
     mens = d["fin"]["mensualite_exacte"]
@@ -65,7 +69,7 @@ else:
             p7 = " ".join(subprocess.run(["pdftotext", "-f", "7", "-l", "7", "-layout", pdf, "-"], capture_output=True, text=True).stdout.split())
             if "Loyers réinvestis (SCPI en direct)" not in p4 or "Loyers perçus (SCPI)" not in p4 or f"À partir de la {N_REF}e année" not in p4:
                 ko["pdf:page4"] = "légendes « Loyers perçus » et « Loyers réinvestis », phrase « À partir de la 7e année »"
-            if f"perçus jusqu’à la {N_REF}e année (équilibre du financement), puis réinvestis" not in p7:
+            if f"perçus jusqu’à la {N_REF}e année (équilibre du financement), puis réinvestis pour les versements suivants jusqu’à la fin du financement, tous les loyers étant perçus ensuite" not in p7:
                 ko["pdf:page7"] = "hypothèses : loyers perçus jusqu'à l'équilibre puis réinvestis"
 
 # équilibre jamais atteint (SCPI en direct trop petite) : option sans effet, comportement de « false »

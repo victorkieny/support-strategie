@@ -24,7 +24,7 @@ console.log(JSON.stringify({
   effort_total: l.partReelle, avec: l.patrimoineAvecFinancement, capital_sans: l.capitalContrefactuel,
   loyers_sans: l.loyersCumulesNets, sans: l.patrimoineSansFinancement, levier: delta,
   annee_bascule: res.anneeBasculeReinvestissement === undefined ? null : res.anneeBasculeReinvestissement,   // option « réinvestir après l'autofinancement » (null sinon)
-  annees: res.annees.map(r => ({annee: r.annee, valeur: r.valeurPartsCredit, crd: r.capitalRestantDu, loyer: r.revenuBrutCredit, loyer_mois: r.revenuBrutCreditMensuel, en_cours: r.creditEnCours,
+  annees: res.annees.map(r => ({annee: r.annee, valeur: r.valeurPartsCredit, crd: r.capitalRestantDu, loyer: r.revenuBrutCredit, loyer_mois: r.revenuBrutCreditMensuel, loyer_net: r.revenuNetCredit, loyer_net_mois: r.revenuNetCreditMensuel, rev_percu_b_mois: r.revenuPercuPocheBMensuel, en_cours: r.creditEnCours,
     cap_dist: r.capitalComptantDistribuant, cap_reinv: r.capitalComptantReinvesti, rev_dist_mois: r.revenuNetComptantMensuel, rev_reinv_mois: r.revenuReinvestiMensuel})),
   levier_pct: l.patrimoineSansFinancement > 0 ? (l.patrimoineAvecFinancement / l.patrimoineSansFinancement - 1) * 100 : 0
 }));
