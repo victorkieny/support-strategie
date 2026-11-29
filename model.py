@@ -44,6 +44,11 @@ def prepare(c, version=None):
     }
     d["hyp"]["scpi_distribution"] = h["scpi_brut"] * (1 - h["fiscalite_comptant"])   # part perçue après impôt
     # page 4 (effort réel) : n'existe que s'il y a un PER (économie d'impôt) ou une SCPI (loyers, en direct ou financée)
+    # assurance-vie déjà constituée à mettre en avant (page 2) : montants qui restent investis après l'opération, un contrat par ligne ;
+    # sans versement nouveau en assurance-vie, l'enveloppe disparaît alors des étapes, légendes et hypothèses de projection
+    ae = c["situation"].get("av_existante")
+    d["av_exist"] = ({"detail": ae["detail"], "total": sum(p["montant"] for p in ae["detail"])} if ae else None)
+    d["av_cache"] = bool(ae) and (c["av"]["initial"] + c["av"]["mensuel"]) == 0
     d["has_sd"] = (c["scpi"]["initial"] + c["scpi"]["mensuel"]) > 0         # SCPI en direct (sinon : aucune mention de la SCPI en direct)
     # loyers de la SCPI en direct réinvestis (choix du client, demandé avant chaque dossier) : jamais de valeur par défaut, cf. gen.py
     d["reinv"] = bool(c["scpi"].get("reinvestir_loyers")) and d["has_sd"]
@@ -96,7 +101,7 @@ def simulate(d, horizons=(10, 20, 30)):
     fisc = d["hyp"]["fiscalite_comptant"]
     tmi = d["leviers"].get("tmi", 0)
     prog = d["av"]["mensuel"] + d["scpi"]["mensuel"] + d["per"]["mensuel"]
-    invest0 = d["situation"]["investir"]["montant"]
+    invest0 = d["situation"]["investir"]["montant"] + (d["av_exist"]["total"] if d.get("av_exist") else 0)   # AV déjà constituée : comptée comme versement initial
     loy_dir = loy_fin = 0.0
     out, series = {}, {}
     for y in range(1, H + 1):

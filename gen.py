@@ -37,6 +37,11 @@ def valider(c):
             E.append("situation.composition : 1 à 8 postes, chacun avec libelle et montant > 0")
         elif sum(p["montant"] for p in comp) < c["situation"]["precaution"]["montant"] + c["situation"]["investir"]:
             E.append(f"situation.composition ({sum(p['montant'] for p in comp)} €) inférieure à épargne de précaution + épargne à investir ({c['situation']['precaution']['montant'] + c['situation']['investir']} €) : où se trouvent ces sommes ?")
+    ae = c["situation"].get("av_existante")
+    if ae is not None:
+        det = ae.get("detail") if isinstance(ae, dict) else None
+        if not det or not (1 <= len(det) <= 4) or any(not p.get("libelle") or not p.get("montant", 0) > 0 for p in det):
+            E.append("situation.av_existante.detail : 1 à 4 contrats restant investis, chacun avec libelle et montant > 0")
     ori = c["situation"].get("origine")
     if not ori:
         E.append("situation.origine requise : d'où vient l'épargne à investir, poste par poste (libelle identique à la composition, montant) ; à demander, jamais à déduire")
