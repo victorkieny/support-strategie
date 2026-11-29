@@ -9,7 +9,7 @@ Dépôt **privé** : code uniquement, jamais de données client (dossier `client
 - Calculs : exécutés par le JavaScript des simulateurs de Victor, tel quel, depuis le dépôt `victorkieny/site-internet`
   (`une-pierre-deux-coups.html`, `projection.html`) — cloné automatiquement si absent. Le modèle n'assemble que les résultats.
 - Contrôles : entrées avant génération, PDF après (pages, mots interdits, autofinancement).
-- Test de référence : `python3 tests/test_exemple.py`.
+- Tests : `python3 tests/run_all.py` lance tous les `tests/test_*.py` et doit afficher `OK n/n` (seule référence : aucun nombre de tests n'est écrit ailleurs).
 
 ## Dépendances
 Python 3, Node 22, Playwright (Chromium via `/usr/bin/google-chrome`), poppler (`pdfinfo`, `pdftotext`), git.
