@@ -916,7 +916,6 @@ def page_relais(d):
 <div class="rule"></div>
 {kpis}
 <div class="card" style="margin-top:20px;padding:16px 14px 6px"><div class="lbl" style="color:var(--gold);margin:0 0 8px 6px">Ta mensualité face à tes loyers, mois par mois</div>{relais_chart(R)}</div>
-<p class="note" style="margin-top:14px">Effort restant&nbsp;: mensualité moins les loyers perçus de {'tes deux SCPI' if hsd else 'ta SCPI en financement'}. Estimation fondée sur les hypothèses du document&nbsp;; les loyers ne sont pas garantis.</p>
 """
     return shell(6, 2, inner, d)
 
