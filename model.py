@@ -167,6 +167,12 @@ def vases(d):
                 loy_dir=loy_dir, brut=brut, reel=reel, prog=prog_av + prog_sc + prog_per)
 
 
+def loyer_mensuel_scpi(r, d):
+    """Loyer mensuel net des SCPI en direct à un horizon (sortie de simulate) : loyers perçus, ou loyers générés par le capital quand ils sont réinvestis
+    (mêmes loyers dans les deux cas, seul leur usage change). Valeur du simulateur, aucun calcul ici."""
+    return r["reinv_mois"] if d["reinv"] else r["loy_dir_mois"]
+
+
 HORIZONS_EFFORT = (5, 10, 15)    # page 4 : 1er mois, puis dans 5, 10 et 15 ans (indépendant des horizons de la page 5)
 
 

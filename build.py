@@ -1,6 +1,6 @@
 """Maquette — document « Stratégie patrimoniale » (HTML -> PDF). Données fictives, charte des slides de Victor."""
 import sys
-from model import DATA, eur, num, simulate, vases, evolution, evolution_reinv
+from model import DATA, eur, num, simulate, vases, evolution, evolution_reinv, loyer_mensuel_scpi
 
 C = dict(bg="#2a251f", card="#332d26", card2="#3b352d", line="#4a4339", text="#f1eee7", muted="#8e8a83",
          gold="#b49868", tan="#c3af8d", blue="#758aa4", prec="#9aa3ad", sage="#86a08a", lev="#5b9a6b")
@@ -735,12 +735,21 @@ def page5(d):
   <div style="padding:0 6px 0 22px;border-left:1px solid rgba(255,255,255,.16)"><div class="lbl" style="color:#a9bdd4">Ton effort réel cumulé</div><div style="{num_st}">{eur(round(sl['poche'],-3))}</div></div>
   <div style="padding:0 6px 0 22px;border-left:1px solid rgba(255,255,255,.16)"><div class="lbl" style="color:#e0c892">Écart</div><div style="{num_st};color:#e8d3a2">+{eur(round(sl['total'],-3) - round(sl['poche'],-3))}</div></div>
 </div>"""
+    # loyers mensuels de la SCPI en direct à chaque horizon (sans financement : avec un financement, ceux de la SCPI financée après la fin du prêt ne sont pas modélisés)
+    loyers_horizons = ""
+    if d["has_sd"] and not fin:
+        cartes = "".join(
+            f'<div class="card" style="padding:12px 16px"><div class="lbl" style="color:var(--sage)">Tes loyers SCPI</div>'
+            f'<div style="font-family:\'Bodoni Moda\',serif;font-size:27px;margin-top:5px;line-height:1.1">≈&nbsp;{eur(round(loyer_mensuel_scpi(sim[h], d), -1))}<span style="font-size:15px">/mois</span></div><div class="note" style="margin-top:3px">dans {h}&nbsp;ans</div></div>'
+            for h in hzs)
+        loyers_horizons = f'<div style="display:grid;grid-template-columns:repeat({len(hzs)},1fr);gap:12px;margin-top:16px">{cartes}</div>'
     inner = f"""
 <h2 style="font-size:41px;line-height:1.04;text-wrap:balance">Ce que ton patrimoine peut devenir.</h2>
 <p class="lead">Au-delà de ce que tu verses, la durée pendant laquelle tu restes investi joue un rôle central&nbsp;: voici ton patrimoine dans {hz_txt}&nbsp;ans, à&nbsp;versements identiques.</p>
 <div class="rule"></div>
 <div style="width:620px;margin:30px auto 0">{kpi}
 <div style="margin-top:20px">{chart5(sim, d)}</div>
+{loyers_horizons}
 <div style="margin-top:26px"><div class="lbl" style="margin-bottom:6px;font-size:11px">Évolution de <span style="color:var(--tan)">ton patrimoine</span> et de <span style="color:var(--blue)">ton effort réel cumulé</span>&nbsp;:</div>{curve(sim, d)}</div></div>
 {note5}
 """
