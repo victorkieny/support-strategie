@@ -637,6 +637,7 @@ def chart5(sim, d):
     W, base = 620, 300
     hzs = tuple(d.get("horizons", (10, 20, 30)))
     hz = {y: sim[y] for y in hzs}
+    loyers = bool(d["has_sd"] and not d.get("fin"))          # sans financement : avec un financement, les loyers de la SCPI financée après le prêt ne sont pas modélisés
     mx = max(v["total"] for v in hz.values())
     S = 250 / mx
     bw = 112
@@ -662,6 +663,9 @@ def chart5(sim, d):
         out += t(x + bw / 2, base - v["total"] * S - 9, f"{round(v['total']/1000):,} k€".replace(",", "\u202f"), C["text"], 13, 700)
         out += f'<line x1="{x-8}" y1="{yp:.1f}" x2="{x+bw+8}" y2="{yp:.1f}" stroke="{C["text"]}" stroke-width="1.6" stroke-dasharray="5 3"/>'
         out += t(x + bw / 2, base + 19, f"Dans {y} ans", C["text"], 11.5, 600)
+        if loyers:                                           # loyer mensuel net de la SCPI en direct à cet horizon, dans la colonne de la barre
+            lm = f"≈\u00a0{eur(round(loyer_mensuel_scpi(v, d), -1))}/mois"
+            out += t(x + bw / 2, base + 45, lm, C["sage"], 17, 700) + t(x + bw / 2, base + 61, "tes loyers SCPI", C["muted"], 10.5, 600)
     lx = 468
     items = [("Assurance-vie", C["gold"]), ("PER", C["blue"]), ("SCPI en financement", C["lev"]), ("SCPI en direct", C["sage"])]
     if not d.get("has_per", True):
@@ -675,7 +679,8 @@ def chart5(sim, d):
         out += f'<rect x="{lx}" y="{yy}" width="11" height="11" rx="2" fill="{col}"/>' + t(lx + 19, yy + 9.5, n, C["text"], 11, 600, "start")
     yy = 34 + len(items) * 30
     out += f'<line x1="{lx}" y1="{yy+5}" x2="{lx+11}" y2="{yy+5}" stroke="{C["text"]}" stroke-width="1.6" stroke-dasharray="4 2"/>' + t(lx + 19, yy + 9.5, "Effort réel cumulé", C["text"], 11, 600, "start")
-    return f'<svg width="{W}" height="{base+10}" viewBox="0 20 {W} {base+10}">{out}</svg>'
+    ha = base + 10 + (46 if loyers else 0)
+    return f'<svg width="{W}" height="{ha}" viewBox="0 20 {W} {ha}">{out}</svg>'
 
 
 def curve(sim, d):
@@ -735,21 +740,12 @@ def page5(d):
   <div style="padding:0 6px 0 22px;border-left:1px solid rgba(255,255,255,.16)"><div class="lbl" style="color:#a9bdd4">Ton effort réel cumulé</div><div style="{num_st}">{eur(round(sl['poche'],-3))}</div></div>
   <div style="padding:0 6px 0 22px;border-left:1px solid rgba(255,255,255,.16)"><div class="lbl" style="color:#e0c892">Écart</div><div style="{num_st};color:#e8d3a2">+{eur(round(sl['total'],-3) - round(sl['poche'],-3))}</div></div>
 </div>"""
-    # loyers mensuels de la SCPI en direct à chaque horizon (sans financement : avec un financement, ceux de la SCPI financée après la fin du prêt ne sont pas modélisés)
-    loyers_horizons = ""
-    if d["has_sd"] and not fin:
-        cartes = "".join(
-            f'<div class="card" style="padding:12px 16px"><div class="lbl" style="color:var(--sage)">Tes loyers SCPI</div>'
-            f'<div style="font-family:\'Bodoni Moda\',serif;font-size:27px;margin-top:5px;line-height:1.1">≈&nbsp;{eur(round(loyer_mensuel_scpi(sim[h], d), -1))}<span style="font-size:15px">/mois</span></div><div class="note" style="margin-top:3px">dans {h}&nbsp;ans</div></div>'
-            for h in hzs)
-        loyers_horizons = f'<div style="display:grid;grid-template-columns:repeat({len(hzs)},1fr);gap:12px;margin-top:16px">{cartes}</div>'
     inner = f"""
 <h2 style="font-size:41px;line-height:1.04;text-wrap:balance">Ce que ton patrimoine peut devenir.</h2>
 <p class="lead">Au-delà de ce que tu verses, la durée pendant laquelle tu restes investi joue un rôle central&nbsp;: voici ton patrimoine dans {hz_txt}&nbsp;ans, à&nbsp;versements identiques.</p>
 <div class="rule"></div>
 <div style="width:620px;margin:30px auto 0">{kpi}
 <div style="margin-top:20px">{chart5(sim, d)}</div>
-{loyers_horizons}
 <div style="margin-top:26px"><div class="lbl" style="margin-bottom:6px;font-size:11px">Évolution de <span style="color:var(--tan)">ton patrimoine</span> et de <span style="color:var(--blue)">ton effort réel cumulé</span>&nbsp;:</div>{curve(sim, d)}</div></div>
 {note5}
 """
