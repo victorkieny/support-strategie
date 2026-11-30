@@ -1,5 +1,5 @@
 """Maquette — document « Stratégie patrimoniale » (HTML -> PDF). Données fictives, charte des slides de Victor."""
-import sys
+import re, sys
 from model import DATA, eur, num, simulate, vases, evolution, evolution_reinv, revenu_passif_horizon, relais
 
 C = dict(bg="#2a251f", card="#332d26", card2="#3b352d", line="#4a4339", text="#f1eee7", muted="#8e8a83",
@@ -141,9 +141,14 @@ def page1(d):
     n_lev = 2 + (1 if hp else 0) + (1 if hf else 0)       # versement initial, versement mensuel, + impôt (PER), + capacité de financement
     ini = d['av']['initial'] + d['scpi']['initial'] + d['per']['initial'] + (d['fin']['apport'] if hf else 0)
     mens = prog + (d['fin']['effort'] if hf else 0)
-    ori = [f"{p['libelle']}&nbsp;({eur(p['montant'])})" for p in s["origine"]]
-    ori_txt = ori[0] if len(ori) == 1 else ", ".join(ori[:-1]) + " et " + ori[-1]
-    ini_sub = f"Ce que tu peux investir dès le départ, prélevé sur {ori_txt}."
+    # Provenance du versement initial (règle du 30/11/2026, tous les supports) : les livrets sont nommés sans détail des montants par livret
+    # (le client choisit lui-même d'où il prélève) ; les montants restent dans le JSON pour le contrôle des totaux, jamais affichés.
+    noms = [p['libelle'] for p in s["origine"]]
+    liste = noms[0] if len(noms) == 1 else ", ".join(noms[:-1]) + " et " + noms[-1]
+    if all(re.match(r"(livret|ldds?\b|lep\b|compte sur livret)", n, re.I) for n in noms):
+        ini_sub = f"Ce que tu peux investir dès le départ, prélevé sur {'ton livret bancaire' if len(noms) == 1 else 'tes livrets bancaires'} ({liste})."
+    else:
+        ini_sub = f"Ce que tu peux investir dès le départ, prélevé sur {liste}."
     mens_sub = f"Investi chaque mois de façon automatique, dont {num(d['fin']['effort'])}&nbsp;€ pour le financement." if hf else "Investi chaque mois de façon automatique."
     if d.get("mensuel_texte"):
         mens_sub = d["mensuel_texte"]
