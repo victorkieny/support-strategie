@@ -152,7 +152,7 @@ def page1(d):
     inner = f"""
 <div class="eyebrow">Stratégie patrimoniale</div>
 <h1 data-fit style="font-size:41px;white-space:nowrap">{titre_html(d['titre']) if d['titre'] else d['client']['prenom'] + '&nbsp;: ce que tu as, ce que tu veux,<br>et comment y arriver.'}</h1>
-<p class="lead">Ce qui a été défini lors de notre rendez-vous du {d['date_rdv']}, et ce que cela donne dans le temps.</p>
+<p class="lead">{(d.get('sous_titre') or '').strip().replace('&', '&amp;').replace('<', '&lt;') or ('Ce qui a été défini lors de notre rendez-vous du ' + d['date_rdv'] + ', et ce que cela donne dans le temps.')}</p>
 <div class="rule"></div>
 
 <div style="margin-top:34px">
