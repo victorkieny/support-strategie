@@ -442,24 +442,36 @@ def evolution_chart_reinv(cols, hp=True):
         if haut <= base - top + 0.01:
             break
         S *= (base - top) / haut
-    leg = [(C["tan"], "Effort réel mensuel")] + ([(C["blue"], "Économie d’impôt (PER)")] if hp else []) + [(C["sage"], "Loyers réinvestis (SCPI en direct)")]
+    vers = cols[0]["effort"] + cols[0].get("eco", 0)      # versement mensuel = effort réel + économie d'impôt du PER (constant)
+    leg = [(C["tan"], "Effort réel mensuel")] + ([(C["blue"], "Économie d’impôt (PER)")] if hp else []) + [(C["sage"], "Loyers réinvestis (SCPI en direct)")] + ([(None, f"Versement mensuel ({eur(vers)})")] if hp else [])
     x, ly = 0, 4
     for col, lab in leg:
         larg = 16 + len(lab) * 6.1
         if x > 0 and x + larg > W:          # légende trop longue pour une ligne : retour à la ligne
             x, ly = 0, ly + 18
-        out += f'<rect x="{x}" y="{ly}" width="10" height="10" rx="2" fill="{col}"/>' + t(x + 16, ly + 9, lab, C["text"], 10.5, 600, "start")
+        if col is None:       # trait pointillé : le versement mensuel, au-dessus de l'effort réel (l'écart est l'économie d'impôt du PER)
+            out += f'<line x1="{x}" y1="{ly+5}" x2="{x+10}" y2="{ly+5}" stroke="{C["text"]}" stroke-width="1.4" stroke-dasharray="3 2"/>' + t(x + 16, ly + 9, lab, C["text"], 10.5, 600, "start")
+        else:
+            out += f'<rect x="{x}" y="{ly}" width="10" height="10" rx="2" fill="{col}"/>' + t(x + 16, ly + 9, lab, C["text"], 10.5, 600, "start")
         x += larg + 18
-    prev = prev_top = None
+    prev = prev_top = prev_v = None
     for i, c in enumerate(cols):
         x0 = xs[i]
         y = base
+        y_v = None
         for k, (val, col) in enumerate(cases(c)):
             if val > 0.0001:
                 h = max(val * S, HMIN) if k else val * S
                 y -= h
                 out += f'<rect x="{x0:.1f}" y="{y:.1f}" width="{cw}" height="{h:.1f}" rx="4" fill="{col}"/>'
                 out += t(x0 + cw / 2, y + h / 2 + (5 if k == 0 else 3.5), f"{num(val)} €", "#2a251f", 15 if k == 0 else 9.5, 700)
+                if hp and k == 1:
+                    y_v = y       # sommet de la case « économie d'impôt » : niveau du versement mensuel
+        if y_v is not None:
+            out += f'<line x1="{x0:.1f}" y1="{y_v:.1f}" x2="{x0+cw:.1f}" y2="{y_v:.1f}" stroke="{C["text"]}" stroke-width="1.4" stroke-dasharray="4 3"/>'
+            if prev_v is not None:
+                out += f'<line x1="{xs[i-1]+cw:.1f}" y1="{prev_v:.1f}" x2="{x0:.1f}" y2="{y_v:.1f}" stroke="{C["text"]}" stroke-width="1.4" stroke-dasharray="4 3"/>'
+        prev_v = y_v
         out += t(x0 + cw / 2, y - 8, eur(c["total"]), C["text"], 15, 700)
         y_t = base - c["effort"] * S
         if prev is not None:      # pointillés : l'effort stagne (ou baisse), la somme investie augmente
