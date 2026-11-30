@@ -475,7 +475,8 @@ def evolution_chart_reinv(cols, hp=True):
         out += t(x0 + cw / 2, y - 8, eur(c["total"]), C["text"], 15, 700)
         y_t = base - c["effort"] * S
         if prev is not None:      # pointillés : l'effort stagne (ou baisse), la somme investie augmente
-            out += f'<line x1="{xs[i-1]+cw:.1f}" y1="{prev:.1f}" x2="{x0:.1f}" y2="{y_t:.1f}" stroke="{C["tan"]}" stroke-dasharray="3 3"/>'
+            if not hp:      # avec PER, ce pointillé longerait le bord entre l'effort réel et l'économie d'impôt, au niveau du versement mensuel : retiré
+                out += f'<line x1="{xs[i-1]+cw:.1f}" y1="{prev:.1f}" x2="{x0:.1f}" y2="{y_t:.1f}" stroke="{C["tan"]}" stroke-dasharray="3 3"/>'
             out += f'<line x1="{xs[i-1]+cw:.1f}" y1="{prev_top:.1f}" x2="{x0:.1f}" y2="{y:.1f}" stroke="{C["sage"]}" stroke-dasharray="3 3"/>'
         prev, prev_top = y_t, y
         out += t(x0 + cw / 2, base + 22, c["label"], C["text"], 11.5, 700)
