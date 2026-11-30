@@ -289,6 +289,13 @@ def donut(parts, cx, cy, R, r, total):
     return out
 
 
+# Rôle de l'assurance-vie affiché en page 3 (règle du 30/11/2026) : texte au choix de Victor, client par client (champ av.role, « rentabiliser » par défaut)
+ROLES_AV = {
+    "rentabiliser": "Rentabiliser ton capital, tout en le gardant disponible.",
+    "diversifier": "Diversifier ton patrimoine financier, à travers des moteurs de performance décorrélés les uns des autres.",
+}
+
+
 def page3(d):
     tmi = int(d["leviers"].get("tmi", 0) * 100)
     f = d["fin"]
@@ -298,7 +305,7 @@ def page3(d):
     cards = [
         (C["gold"], "Capitalisante", "Assurance-vie",
          (f"{eur(d['av_exist']['total'])} déjà constitués" if d.get("av_cache") else f"{eur(d['av_exist']['total'] + d['av']['initial'])}{_mois(d['av']['mensuel'])}") if d.get("av_exist") else f"{eur(d['av']['initial'])}{_mois(d['av']['mensuel'])}",
-         "Rentabiliser ton capital, tout en le gardant disponible.",
+         ROLES_AV[d["av"].get("role", "rentabiliser")],
          "Unités de compte : le capital n’est pas garanti."),
         (C["sage"], "Distribuante", "SCPI en direct", f"{eur(d['scpi']['initial'])}{_mois(d['scpi']['mensuel'])}",
          ("Maximiser ton futur complément de revenus passifs en réinvestissant les loyers perçus chaque mois." if d["reinv"] else "Créer un complément de revenus passifs, grâce aux loyers perçus chaque mois."),

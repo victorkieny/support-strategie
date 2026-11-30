@@ -75,6 +75,8 @@ def valider(c):
         E.append("leviers.impot_annee requis dès qu'il y a un PER")
     if c.get("hypotheses", {}).get("scpi_brut", 0.055) != 0.055:
         E.append("hypotheses.scpi_brut : SCPI en direct = 5,5 % de loyers, imposés à 20 %, valeur fixe (règle de Victor) ; ne pas la surcharger")
+    if c["av"].get("role", "rentabiliser") not in ("rentabiliser", "diversifier"):
+        E.append("av.role : « rentabiliser » (Rentabiliser ton capital, tout en le gardant disponible) ou « diversifier » (Diversifier ton patrimoine financier, via des moteurs de performance décorrélés), ou champ absent")
     h = c.get("horizons", [10, 20, 30])
     if not (2 <= len(h) <= 3 and list(h) == sorted(set(h))):
         E.append("horizons : 2 ou 3 valeurs strictement croissantes")
