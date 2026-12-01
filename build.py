@@ -1,6 +1,6 @@
 """Maquette — document « Stratégie patrimoniale » (HTML -> PDF). Données fictives, charte des slides de Victor."""
 import sys
-from model import DATA, eur, num, simulate, vases, evolution, evolution_reinv, revenu_passif_horizon, relais
+from model import DATA, eur, num, simulate, vases, evolution, evolution_reinv, revenu_passif_horizon, relais, est_livret, LIVRETS_AGREGE
 
 C = dict(bg="#2a251f", card="#332d26", card2="#3b352d", line="#4a4339", text="#f1eee7", muted="#8e8a83",
          gold="#b49868", tan="#c3af8d", blue="#758aa4", prec="#9aa3ad", sage="#86a08a", lev="#5b9a6b")
@@ -142,8 +142,14 @@ def page1(d):
     n_lev = 2 + (1 if hp else 0) + (1 if hf else 0)       # versement initial, versement mensuel, + impôt (PER), + capacité de financement
     ini = d['av']['initial'] + d['scpi']['initial'] + d['per']['initial'] + (d['fin']['apport'] if hf else 0)
     mens = prog + (d['fin']['effort'] if hf else 0)
-    ori = [f"{p['libelle']}&nbsp;({eur(p['montant'])})" for p in s["origine"]]
-    ori_txt = ori[0] if len(ori) == 1 else ", ".join(ori[:-1]) + " et " + ori[-1]
+    if all(est_livret(p["libelle"]) for p in s["origine"]):
+        # provenance = livrets seulement : jamais de montant par livret (le client choisit d'où il prélève, règle du 30/11/2026)
+        noms = [p["libelle"] for p in s["origine"] if p["libelle"].strip().lower() != LIVRETS_AGREGE.lower()]
+        agrege = len(noms) < len(s["origine"])
+        ori_txt = "tes livrets bancaires" + (f" ({noms[0] if len(noms) == 1 else ', '.join(noms[:-1]) + ' et ' + noms[-1]})" if noms and not agrege else "")
+    else:
+        ori = [f"{p['libelle']}&nbsp;({eur(p['montant'])})" for p in s["origine"]]
+        ori_txt = ori[0] if len(ori) == 1 else ", ".join(ori[:-1]) + " et " + ori[-1]
     ini_sub = f"Ce que tu peux investir dès le départ, prélevé sur {ori_txt}."
     mens_sub = f"Investi chaque mois de façon automatique, dont {num(d['fin']['effort'])}&nbsp;€ pour le financement." if hf else "Investi chaque mois de façon automatique."
     if d.get("mensuel_texte"):
@@ -190,7 +196,6 @@ def page1(d):
 def page2(d):
     s = d["situation"]
     prec, inv = s["precaution"]["montant"], s["investir"]["montant"]
-    lab = s["precaution"]["label"]
     hp = d.get("has_per", True)
     hf = bool(d.get("financement"))
     n_env0 = 1 + int(d["has_sd"]) + (1 if hp else 0) + (1 if hf else 0)
@@ -202,7 +207,7 @@ def page2(d):
     cl, cr = 175, 523          # centres des deux blocs (épargne de précaution / épargne à investir)
     boxes = f"""
 <div class="nb" style="left:249px;top:0;width:200px;height:68px;background:var(--text);color:#2a251f"><div class="a" style="font-size:23px">{eur(tot)}</div><div class="c" style="font-size:9px;letter-spacing:.14em;text-transform:uppercase;font-weight:600">{"ton épargne disponible" if ae else "ton épargne"}</div></div>
-<div class="nb" style="left:{cl-135}px;top:150px;width:270px;height:96px;background:var(--card);border:1.5px solid {C['prec']}"><div class="a" style="color:{C['prec']}">{eur(prec)}</div><div class="b" style="color:{C['prec']}">Épargne de précaution</div><div class="c">{s["precaution"].get("texte") or (lab + ", pour les imprévus, vacances et envies à court terme")}</div></div>
+<div class="nb" style="left:{cl-135}px;top:150px;width:270px;height:96px;background:var(--card);border:1.5px solid {C['prec']}"><div class="a" style="color:{C['prec']}">{eur(prec)}</div><div class="b" style="color:{C['prec']}">Épargne de précaution</div><div class="c">{s["precaution"].get("texte") or "Pour les imprévus, vacances et envies à court terme"}</div></div>
 <div class="nb" style="left:{cr-135}px;top:150px;width:270px;height:96px;background:rgba(180,152,104,.16);border:1.5px solid {C['gold']}"><div class="a" style="color:{C['gold']}">{eur(inv_aff)}</div><div class="b" style="color:{C['gold']}">Épargne à investir</div><div class="c">{env_txt}</div></div>
 """
     hsd = d["has_sd"]
@@ -261,7 +266,7 @@ def page2(d):
 <div class="rule"></div>
 <div style="position:relative;width:{W}px;height:565px;margin-top:22px">{ar}{boxes}{row3}</div>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px">
-  <div class="card" style="--c:{C['prec']}"><div class="lbl" style="color:{C['prec']}">Épargne de précaution</div><p style="margin-top:6px">{eur(prec)} restent disponibles instantanément sur ton {lab}. C’est un matelas de sécurité, disponible tout de suite mais peu rémunéré.<br>C’est de l’épargne, pas un investissement.</p></div>
+  <div class="card" style="--c:{C['prec']}"><div class="lbl" style="color:{C['prec']}">Épargne de précaution</div><p style="margin-top:6px">{eur(prec)} restent disponibles. C’est un matelas de sécurité, disponible tout de suite mais peu rémunéré.<br>C’est de l’épargne, pas un investissement.</p></div>
   <div class="card" style="--c:{C['gold']}"><div class="lbl" style="color:{C['gold']}">Épargner, puis investir</div><p style="margin-top:6px">Épargner, c’est mettre de côté. Investir, c’est donner un rôle précis à chaque euro, pour que ça rayonne sur ton quotidien, pour toi et tes proches.<br>{ici_txt}</p></div>
 </div>
 """

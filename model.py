@@ -1,6 +1,6 @@
 """Modèle du support « Stratégie patrimoniale » : données client (JSON) -> données de génération.
 Les calculs viennent des simulateurs de Victor (JavaScript exécuté tel quel, cf. engine.py)."""
-import datetime, json, os
+import datetime, json, os, re
 
 from engine import run_financement, run_direct_apres_equilibre, run_direct_leg
 
@@ -8,6 +8,12 @@ MOIS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "ao
 HYP_DEFAUT = {"taux_av_per": 0.055, "scpi_brut": 0.055, "fiscalite_comptant": 0.20, "scpi_reval": 0.005, "loyers_taux_simu": 0.055}
 APPORT_DEFAUT = 750
 REINV_APRES = "apres_autofinancement"
+LIVRETS_AGREGE = "Livrets bancaires"       # poste d'origine global : « prélevé sur tes livrets bancaires », sans répartition par livret
+
+
+def est_livret(libelle):
+    """Livret bancaire ou réglementé (Livret A, LDD/LDDS, LEP, livret jeune...) ou poste global « Livrets bancaires »."""
+    return bool(re.match(r"\s*(livret|ldds?\b|lep\b)", libelle, re.I))
 
 
 def prepare(c, version=None):

@@ -2,6 +2,8 @@
 Étapes : contrôles des entrées -> calculs (simulateurs de Victor) -> HTML -> PDF -> contrôles du PDF."""
 import argparse, datetime, json, os, re, subprocess, sys
 
+from model import est_livret, LIVRETS_AGREGE
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 TMI_VALIDES = (0, 0.11, 0.30, 0.41, 0.45)       # barème de l'IR : à vérifier chaque année
 MOTS_INTERDITS = [r"\bnous\b", r"\bsocle\b", r"\bscénarios?\b", r"\bindépendant", r"\bProdémial", r"\bde ta poche"]
@@ -59,7 +61,16 @@ def valider(c):
         lignes = {p["libelle"]: p["montant"] for p in comp if p.get("libelle")}
         if sum(p["montant"] for p in ori) != c["situation"]["investir"]:
             E.append(f"situation.origine : total {sum(p['montant'] for p in ori)} € ≠ épargne à investir {c['situation']['investir']} €")
+        livrets_detenus = sum(m for l, m in lignes.items() if est_livret(l))
+        agrege = [p for p in ori if p["libelle"].strip().lower() == LIVRETS_AGREGE.lower()]
+        if agrege:
+            # poste global « Livrets bancaires » : provenance sans répartition par livret, bornée par le total des livrets détenus
+            pris = sum(p["montant"] for p in ori if est_livret(p["libelle"]))
+            if pris > livrets_detenus:
+                E.append(f"situation.origine : livrets prélevés {pris} € > livrets détenus {livrets_detenus} € (composition)")
         for p in ori:
+            if p in agrege:
+                continue
             if p["libelle"] not in lignes:
                 E.append(f"situation.origine : « {p['libelle']} » absent de la composition")
             elif p["montant"] > lignes[p["libelle"]]:
