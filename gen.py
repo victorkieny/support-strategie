@@ -2,7 +2,7 @@
 Étapes : contrôles des entrées -> calculs (simulateurs de Victor) -> HTML -> PDF -> contrôles du PDF."""
 import argparse, datetime, json, os, re, subprocess, sys
 
-from model import est_livret, LIVRETS_AGREGE
+from model import est_livret, LIVRETS_AGREGE, ROLES_AV
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TMI_VALIDES = (0, 0.11, 0.30, 0.41, 0.45)       # barème de l'IR : à vérifier chaque année
@@ -29,6 +29,8 @@ def valider(c):
     ini = c["av"]["initial"] + c["scpi"]["initial"] + c["per"]["initial"] + (fi.get("apport", 750) if fi["retenu"] else 0)
     if ini != c["situation"]["investir"]:
         E.append(f"AV + SCPI + PER (initiaux)" + (" + apport" if fi["retenu"] else "") + f" = {ini} € ≠ épargne à investir {c['situation']['investir']} €")
+    if c["av"].get("role") is not None and c["av"]["role"] not in ROLES_AV:
+        E.append(f"av.role : {' ou '.join(ROLES_AV)}, ou champ absent (texte historique « rentabiliser »)")
     if c.get("page_relais") is not None and not isinstance(c["page_relais"], bool):
         E.append("page_relais : true ou false (page « Quand tes loyers prennent le relais », optionnelle)")
     if c.get("page_relais") is True and not fi["retenu"]:

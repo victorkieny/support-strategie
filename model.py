@@ -8,6 +8,10 @@ MOIS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "ao
 HYP_DEFAUT = {"taux_av_per": 0.055, "scpi_brut": 0.055, "fiscalite_comptant": 0.20, "scpi_reval": 0.005, "loyers_taux_simu": 0.055}
 APPORT_DEFAUT = 750
 REINV_APRES = "apres_autofinancement"
+ROLES_AV = {          # page 3 : rôle de l'assurance-vie, choisi par Victor pour chaque client (av.role ; absent = « rentabiliser », texte historique)
+    "rentabiliser": "Rentabiliser ton capital, tout en le gardant disponible.",
+    "diversifier": "Diversifier ton patrimoine financier, à travers des moteurs de performance décorrélés les uns des autres.",
+}
 LIVRETS_AGREGE = "Livrets bancaires"       # poste d'origine global : « prélevé sur tes livrets bancaires », sans répartition par livret
 
 

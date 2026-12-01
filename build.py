@@ -1,6 +1,6 @@
 """Maquette — document « Stratégie patrimoniale » (HTML -> PDF). Données fictives, charte des slides de Victor."""
 import sys
-from model import DATA, eur, num, simulate, vases, evolution, evolution_reinv, revenu_passif_horizon, relais, est_livret, LIVRETS_AGREGE
+from model import DATA, eur, num, simulate, vases, evolution, evolution_reinv, revenu_passif_horizon, relais, est_livret, LIVRETS_AGREGE, ROLES_AV
 
 C = dict(bg="#2a251f", card="#332d26", card2="#3b352d", line="#4a4339", text="#f1eee7", muted="#8e8a83",
          gold="#b49868", tan="#c3af8d", blue="#758aa4", prec="#9aa3ad", sage="#86a08a", lev="#5b9a6b")
@@ -299,7 +299,7 @@ def page3(d):
     cards = [
         (C["gold"], "Capitalisante", "Assurance-vie",
          (f"{eur(d['av_exist']['total'])} déjà constitués" if d.get("av_cache") else f"{eur(d['av_exist']['total'] + d['av']['initial'])}{_mois(d['av']['mensuel'])}") if d.get("av_exist") else f"{eur(d['av']['initial'])}{_mois(d['av']['mensuel'])}",
-         "Rentabiliser ton capital, tout en le gardant disponible.",
+         ROLES_AV[d["av"].get("role", "rentabiliser")],
          "Unités de compte : le capital n’est pas garanti."),
         (C["sage"], "Distribuante", "SCPI en direct", f"{eur(d['scpi']['initial'])}{_mois(d['scpi']['mensuel'])}",
          ("Maximiser ton futur complément de revenus passifs en réinvestissant les loyers perçus chaque mois." if d["reinv"] else "Créer un complément de revenus passifs, grâce aux loyers perçus chaque mois."),
