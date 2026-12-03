@@ -56,6 +56,8 @@ def valider(c):
         det = ae.get("detail") if isinstance(ae, dict) else None
         if not det or not (1 <= len(det) <= 4) or any(not p.get("libelle") or not p.get("montant", 0) > 0 for p in det):
             E.append("situation.av_existante.detail : 1 à 4 contrats restant investis, chacun avec libelle et montant > 0")
+    if "origine_sans_montants" in c["situation"] and not isinstance(c["situation"]["origine_sans_montants"], bool):
+        E.append("situation.origine_sans_montants : booléen attendu (true : provenance du versement initial sans montants)")
     ori = c["situation"].get("origine")
     if not ori:
         E.append("situation.origine requise : d'où vient l'épargne à investir, poste par poste (libelle identique à la composition, montant) ; à demander, jamais à déduire")

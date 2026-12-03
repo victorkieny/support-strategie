@@ -148,7 +148,11 @@ def page1(d):
         agrege = len(noms) < len(s["origine"])
         ori_txt = "tes livrets bancaires" + (f" ({noms[0] if len(noms) == 1 else ', '.join(noms[:-1]) + ' et ' + noms[-1]})" if noms and not agrege else "")
     else:
-        ori = [f"{p['libelle']}&nbsp;({eur(p['montant'])})" for p in s["origine"]]
+        # provenance mêlant autre chose que des livrets : noms et montants par défaut ; origine_sans_montants (optionnel) : noms seuls
+        if s.get("origine_sans_montants"):
+            ori = [p["libelle"] for p in s["origine"]]
+        else:
+            ori = [f"{p['libelle']}&nbsp;({eur(p['montant'])})" for p in s["origine"]]
         ori_txt = ori[0] if len(ori) == 1 else ", ".join(ori[:-1]) + " et " + ori[-1]
     ini_sub = f"Ce que tu peux investir dès le départ, prélevé sur {ori_txt}."
     mens_sub = f"Investi chaque mois de façon automatique, dont {num(d['fin']['effort'])}&nbsp;€ pour le financement." if hf else "Investi chaque mois de façon automatique."
