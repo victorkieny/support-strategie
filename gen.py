@@ -94,6 +94,17 @@ def valider(c):
     mq = c.get("mise_en_place", {}).get("masquer_page")
     if mq is not None and not isinstance(mq, bool):
         E.append("mise_en_place.masquer_page : true ou false (true retire la page « mise en place »), ou champ absent")
+    sg = c.get("mise_en_place", {}).get("signe")
+    if sg is not None:
+        ok_env = {"scpi", "per", "av"}
+        if not (isinstance(sg, list) and sg and set(sg) <= ok_env and len(set(sg)) == len(sg)):
+            E.append("mise_en_place.signe : liste non vide parmi « scpi », « per », « av » (sans doublon), ou champ absent")
+        elif c.get("mise_en_place", {}).get("deja_souscrit"):
+            E.append("mise_en_place.signe et mise_en_place.deja_souscrit sont exclusifs (deja_souscrit marque toutes les enveloppes)")
+        elif c.get("mise_en_place", {}).get("masquer_page"):
+            E.append("mise_en_place.signe est sans objet avec masquer_page (la page est retirée)")
+        elif any(k in sg and not c[k].get("initial", 0) + c[k].get("mensuel", 0) for k in ok_env):
+            E.append("mise_en_place.signe : enveloppe absente du dossier (montants à 0)")
     hc = c.get("horizon_courbe")
     if hc is not None and not (isinstance(hc, int) and max(h) <= hc <= 50):
         E.append("horizon_courbe : entier entre le dernier horizon et 50 ans (courbe de la page 5), ou champ absent")

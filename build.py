@@ -1001,8 +1001,11 @@ def page7(d):
         top.append((C["blue"], "PER", f"{eur(d['per']['initial'])}<br>+ {num(d['per']['mensuel'])}\u00a0€/mois<br><b style='color:{C['blue']}'>avant le 31/12</b>"))
     if av_on:
         top.append((C["gold"], "Assurance-vie", f"{eur(d['av']['initial'])}<br>+ {num(d['av']['mensuel'])}\u00a0€/mois"))
+    tkeys = (["scpi"] if d["has_sd"] else []) + (["per"] if hp else []) + (["av"] if av_on else [])
     if ds:    # souscriptions déjà faites : mention « Signé » sous chaque enveloppe
         top = [(c_, t1_, t2_.replace("<br>+ 0\u00a0€/mois", "") + f"<br><b style='color:#86a08a'>✓ Signé</b>") for c_, t1_, t2_ in top]
+    elif d.get("signe"):    # signature par enveloppe (mise_en_place.signe) : « ✓ Signé » seulement sous les enveloppes listées, pas d'étape finale
+        top = [(c_, t1_, t2_ + (f"<br><b style='color:#86a08a'>✓ Signé</b>" if k_ in d["signe"] else "")) for (c_, t1_, t2_), k_ in zip(top, tkeys)]
     n_top = len(top)
     for i_t, (col_t, t1_t, t2_t) in enumerate(top):
         nodes.append((xa[i_t], 40, 2 + i_t, col_t, t1_t, t2_t))
@@ -1036,7 +1039,15 @@ def page7(d):
     lead_fin = ", tandis que la recherche de financement avance en parallèle" if hf else ""
     stcol = {"À fournir": "var(--gold)", "À signer": "var(--blue)", "Reçu": "#86a08a"}
     docs_html = "".join(f'<tr><td style="padding:3.5px 14px 3.5px 0;border-top:1px solid rgba(255,255,255,.08);font-size:10.5px">{a}</td><td style="padding:3.5px 0;border-top:1px solid rgba(255,255,255,.08);font-size:10px;font-weight:600;white-space:nowrap;color:{stcol[b]}">{"✓ " if b == "Reçu" else ""}{b}</td></tr>' for a, b in docs_rows(d))
+    NOMS_ENV = {"scpi": "la SCPI en direct", "per": "le PER", "av": "l’assurance-vie"}
+    sg7 = [k for k in tkeys if k in (d.get("signe") or [])] if not ds else []
+    rest7 = [k for k in tkeys if k not in sg7]
+    _liste = lambda ks: ks[0] if len(ks) == 1 else ", ".join(ks[:-1]) + " et " + ks[-1]
+    lead_sg = (f"Déjà signé&nbsp;: {_liste([NOMS_ENV[k] for k in sg7])}."
+               + (f" Restent à faire&nbsp;: {_liste([NOMS_ENV[k] for k in rest7])}{lead_fin}." if rest7 else "")
+               + per_lead) if sg7 else None
     lead7 = ("Les versements initiaux sont lancés. Prochaine étape, les versements programmés mensuels." if ds
+             else lead_sg if lead_sg
              else f"Tout commence par ta validation de la stratégie, puis viennent les souscriptions{lead_fin}.{per_lead}")
     inner = f"""
 <h2 style="font-size:41px;line-height:1.04;text-wrap:balance">Les prochaines étapes, dans l’ordre.</h2>

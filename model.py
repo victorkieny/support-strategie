@@ -41,6 +41,7 @@ def prepare(c, version=None):
         "docs_fournis": c.get("docs_fournis", []),
         "mensuel_texte": c.get("mise_en_place", {}).get("mensuel_texte"),   # texte libre sous « Versement mensuel » (page 1), remplace la phrase par défaut
         "deja_souscrit": c.get("mise_en_place", {}).get("deja_souscrit"),   # None ou {"montant": ..., "date": ...} : souscriptions faites, étape finale « versements programmés »
+        "signe": c.get("mise_en_place", {}).get("signe"),   # None ou liste parmi "scpi", "per", "av" : enveloppes déjà signées (page « mise en place »), sans étape finale
         "sans_mise_en_place": bool(c.get("mise_en_place", {}).get("masquer_page", False)),   # True : page « mise en place » retirée, bloc « À savoir » en haut de la dernière page, pieds x/N recalculés
         "logement": {"statut": fi.get("logement", "locataire"), "par": fi.get("heberge_par", "la personne qui t’héberge")},   # locataire | heberge
         "pertinence": fi.get("pertinence", {}),
