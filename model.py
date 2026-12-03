@@ -63,8 +63,9 @@ def prepare(c, version=None):
     d["av_exist"] = ({"detail": ae["detail"], "total": sum(p["montant"] for p in ae["detail"])} if ae else None)
     d["av_cache"] = bool(ae) and (c["av"]["initial"] + c["av"]["mensuel"]) == 0
     d["has_sd"] = (c["scpi"]["initial"] + c["scpi"]["mensuel"]) > 0         # SCPI en direct (sinon : aucune mention de la SCPI en direct)
-    # page « relais » (optionnelle, financement retenu seulement) : à partir de quand les loyers couvrent la mensualité du financement
-    d["page_relais"] = bool(c.get("page_relais")) and fi["retenu"]
+    # page « relais » (financement retenu seulement) : à partir de quand les loyers couvrent la mensualité du financement.
+    # Affichée par défaut dès qu'un financement est retenu (décision du 03/12/2026) ; page_relais: false la retire explicitement
+    d["page_relais"] = (c.get("page_relais") is not False) and fi["retenu"]
     # loyers de la SCPI en direct réinvestis (choix du client, demandé avant chaque dossier) : jamais de valeur par défaut, cf. gen.py
     # scpi.reinvestir_loyers : true (tout réinvestir), false (rien), ou "apres_autofinancement" (loyers perçus tant que le financement n'est pas
     # couvert, puis les versements suivants réinvestissent leurs loyers : option « Réinvestir les loyers après l'autofinancement » du simulateur du site).
