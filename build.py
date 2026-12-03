@@ -353,7 +353,7 @@ def page3(d):
     note3 = (f"""  <div class="note" style="margin:10px 0 6px">Pour la SCPI en financement&nbsp;:
 <ul style="margin:5px 0 0;padding-left:14px;list-style:disc;font-size:9px;line-height:1.45;color:var(--muted)">
 <li class="note" style="margin-bottom:5px">Le montant mensuel est ta participation au financement au départ, qui pourra diminuer d’année en année du fait de la revalorisation des parts de SCPI financées.</li>
-<li class="note">Tu possèdes {eur(f['emprunte'])} de parts, mais tu dois {eur(f['emprunte'])} à la banque&nbsp;: au départ, ça s’annule, donc ce n’est pas compté ici. À mesure que tu rembourses, la part qui t’appartient réellement grandit, jusqu’à la totalité.</li>
+<li class="note">Tu possèdes {eur(f['emprunte'])} de SCPI, mais tu dois {eur(f['emprunte'])} à la banque. Au départ, ça s’annule, ça n’est donc pas compté comme un versement initial ici. À mesure que tu rembourses la banque, la part qui t’appartient réellement grandit, jusqu’à la totalité.</li>
 </ul></div>""" if hf else "")
     inner = f"""
 <h2 style="font-size:41px;line-height:1.04;text-wrap:balance">À chaque enveloppe son rôle, au service de tes objectifs.</h2>

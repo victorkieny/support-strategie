@@ -97,6 +97,9 @@ def valider(c):
     hc = c.get("horizon_courbe")
     if hc is not None and not (isinstance(hc, int) and max(h) <= hc <= 50):
         E.append("horizon_courbe : entier entre le dernier horizon et 50 ans (courbe de la page 5), ou champ absent")
+    if fi["retenu"] and max(h) <= fi["duree"]:
+        W.append(f"horizons {list(h)} : aucune barre après la fin du financement ({fi['duree']} ans), les loyers perçus à terme ne seraient pas visibles en page 5 ; "
+                 f"proposer un dernier horizon d'au moins {fi['duree'] + 5} ans (règle du 03/12/2026)")
     if fi["retenu"]:
         if not (5 <= fi["duree"] <= 25): E.append("financement.duree hors plage du simulateur (5 à 25 ans)")
         if not (10000 <= fi["emprunte"] <= 500000): E.append("financement.emprunte hors plage du simulateur (10 000 à 500 000 €)")
