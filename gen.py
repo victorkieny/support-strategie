@@ -2,11 +2,41 @@
 Étapes : contrôles des entrées -> calculs (simulateurs de Victor) -> HTML -> PDF -> contrôles du PDF."""
 import argparse, datetime, json, os, re, subprocess, sys
 
-from model import est_livret, LIVRETS_AGREGE, ROLES_AV, montants_leviers
+from model import est_livret, LIVRETS_AGREGE, ROLES_AV, montants_leviers, HYP_DEFAUT, APPORT_DEFAUT, APPORT_MIN, eur
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TMI_VALIDES = (0, 0.11, 0.30, 0.41, 0.45)       # barème de l'IR : à vérifier chaque année
-MOTS_INTERDITS = [r"\bnous\b", r"\bsocle\b", r"\bscénarios?\b", r"\bindépendant", r"\bProdémial", r"\bde ta poche"]
+MOTS_INTERDITS = [r"\bnous\b", r"\bsocle\b", r"\bscénarios?\b", r"\bindépendant", r"\bProdémial", r"\bde ta poche",
+                  r"\bSONCAS\b",          # jamais de mention de SONCAS dans le document (règle du projet)
+                  r"\bprogramm"]           # « versement mensuel », jamais « programmé » côté client (glossaire du 03/12/2026)
+# hypothèses fixes (règle de Victor, jamais surchargées par client) : les valeurs sont celles de model.HYP_DEFAUT
+LIBELLES_HYPOTHESES = {"taux_av_per": "assurance-vie et PER", "scpi_brut": "loyers de la SCPI en direct", "fiscalite_comptant": "fiscalité des loyers de la SCPI en direct",
+                       "scpi_reval": "revalorisation des parts de SCPI", "loyers_taux_simu": "loyers de la SCPI en financement"}
+NON_AFFICHES = {"source", "label"}      # champs du JSON qui n'apparaissent jamais dans le PDF (declare.source, situation.precaution.label)
+
+
+def _pct(x):
+    return f"{x * 100:g}".replace(".", ",") + " %"
+
+
+def _textes_client(o, chemin=""):
+    """Tous les textes du JSON qui peuvent apparaître dans le PDF, avec leur chemin (pour contrôler les mots interdits sans générer de PDF)."""
+    if isinstance(o, str):
+        yield chemin, o
+    elif isinstance(o, dict):
+        for k, v in o.items():
+            if k not in NON_AFFICHES:
+                yield from _textes_client(v, f"{chemin}.{k}" if chemin else k)
+    elif isinstance(o, list):
+        for i, v in enumerate(o):
+            yield from _textes_client(v, f"{chemin}[{i}]")
+
+
+def _credits(txt):
+    """Occurrences de « crédit » hors mention légale « opération de crédit » (le client lit « financement », jamais « crédit »)."""
+    tn = re.sub(r"\s+", " ", txt)
+    return [tn[max(0, m.start() - 25):m.end() + 25].strip() for m in re.finditer(r"cr[ée]dit", tn, flags=re.I)
+            if "opération de crédit" not in tn[max(0, m.start() - 25):m.end() + 25]]
 
 
 def valider(c):
@@ -29,7 +59,15 @@ def valider(c):
         E.append("rdv.date : format AAAA-MM-JJ")
     if c["rdv"].get("passe") not in ("brouillon", "final"):
         E.append("rdv.passe : brouillon ou final")
-    ini = c["av"]["initial"] + c["scpi"]["initial"] + c["per"]["initial"] + (fi.get("apport", 750) if fi["retenu"] else 0)
+    apport = fi.get("apport", APPORT_DEFAUT) if fi["retenu"] else 0
+    if fi["retenu"]:
+        if isinstance(apport, bool) or not isinstance(apport, (int, float)):
+            E.append("financement.apport : montant en €, ou champ absent (apport par défaut : " + eur(APPORT_DEFAUT) + ")")
+            apport = APPORT_DEFAUT
+        elif apport < APPORT_MIN:
+            E.append(f"financement.apport = {eur(apport)} : l'apport d'un financement retenu ne peut pas être inférieur à {eur(APPORT_MIN)} (frais initiaux, affichés « d'apport ») ; "
+                     f"relever l'apport ou ne pas retenir le financement")
+    ini = c["av"]["initial"] + c["scpi"]["initial"] + c["per"]["initial"] + apport
     if ini != c["situation"]["investir"]:
         E.append(f"AV + SCPI + PER (initiaux)" + (" + apport" if fi["retenu"] else "") + f" = {ini} € ≠ épargne à investir {c['situation']['investir']} €")
     dc = c.get("declare")
@@ -63,8 +101,19 @@ def valider(c):
     else:
         if not (1 <= len(comp) <= 8) or any(not p.get("libelle") or not p.get("montant", 0) > 0 for p in comp):
             E.append("situation.composition : 1 à 8 postes, chacun avec libelle et montant > 0")
-        elif sum(p["montant"] for p in comp) < c["situation"]["precaution"]["montant"] + c["situation"]["investir"]:
-            E.append(f"situation.composition ({sum(p['montant'] for p in comp)} €) inférieure à épargne de précaution + épargne à investir ({c['situation']['precaution']['montant'] + c['situation']['investir']} €) : où se trouvent ces sommes ?")
+        else:
+            # égalité exigée (règle du 29/11/2026) : la page 2 affiche précaution + à investir (+ AV existante) comme épargne disponible ; le patrimoine relevé doit l'égaler
+            aet = sum(p.get("montant", 0) for p in ((c["situation"].get("av_existante") or {}).get("detail") or []) if isinstance(p, dict))
+            prec, inv, tot = c["situation"]["precaution"]["montant"], c["situation"]["investir"], sum(p["montant"] for p in comp)
+            attendu = prec + inv + aet
+            if abs(tot - attendu) >= 0.01:
+                somme = f"précaution {eur(prec)} + épargne à investir {eur(inv)}" + (f" + assurance-vie existante {eur(aet)}" if aet else "") + f" = {eur(attendu)}"
+                if tot > attendu:
+                    conseil = (f"{eur(tot - attendu)} de patrimoine relevé ne sont affectés ni à la précaution, ni à l'investissement : relever la précaution "
+                               f"(précaution = composition − investir{' − AV existante' if aet else ''} = {eur(tot - inv - aet)}) ou corriger la composition")
+                else:
+                    conseil = f"il manque {eur(attendu - tot)} dans la composition : où se trouvent ces sommes ?"
+                E.append(f"situation.composition : le patrimoine relevé ({eur(tot)}) ≠ l'épargne affichée en page 2 ({somme}) ; {conseil}")
     ae = c["situation"].get("av_existante")
     if ae is not None:
         det = ae.get("detail") if isinstance(ae, dict) else None
@@ -100,8 +149,25 @@ def valider(c):
             W.append(f"objectif « {o} » : écrire « impôt sur tes revenus AAAA » (l'année est celle des revenus, pas celle du paiement)")
     if has_per and "impot_annee" not in L:
         E.append("leviers.impot_annee requis dès qu'il y a un PER")
-    if c.get("hypotheses", {}).get("scpi_brut", 0.055) != 0.055:
-        E.append("hypotheses.scpi_brut : SCPI en direct = 5,5 % de loyers, imposés à 20 %, valeur fixe (règle de Victor) ; ne pas la surcharger")
+    if has_per:
+        if "annee_impot" not in L:
+            E.append("leviers.annee_impot requis dès qu'il y a un PER : année de paiement de l'impôt (le levier affiche « l'impôt que tu devrais payer en <annee_impot> sur tes revenus <annee_impot − 1> ») ; à demander (QCM), jamais à déduire")
+        else:
+            try:
+                ok = not isinstance(L["annee_impot"], bool) and 2000 <= int(L["annee_impot"]) <= 2100
+            except (TypeError, ValueError):
+                ok = False
+            if not ok:
+                E.append(f"leviers.annee_impot = {L['annee_impot']!r} : année de paiement de l'impôt attendue (ex. 2027)")
+    hyp = c.get("hypotheses", {})
+    if not isinstance(hyp, dict):
+        E.append("hypotheses : objet attendu (ou champ absent : ne jamais le renseigner)")
+    else:
+        for k, v in hyp.items():
+            if k not in HYP_DEFAUT:
+                E.append(f"hypotheses.{k} : hypothèse inconnue ; les hypothèses sont fixes ({', '.join(f'{LIBELLES_HYPOTHESES[x]} {_pct(HYP_DEFAUT[x])}' for x in HYP_DEFAUT)}), ne jamais les renseigner")
+            elif isinstance(v, bool) or not isinstance(v, (int, float)) or abs(v - HYP_DEFAUT[k]) > 1e-12:
+                E.append(f"hypotheses.{k} = {v!r} ≠ {_pct(HYP_DEFAUT[k])} ({LIBELLES_HYPOTHESES[k]}) : hypothèse fixe, valeur de Victor, jamais surchargée par client (fiscalité 20 %, revalorisation 0,5 %, AV/PER 5,5 %, SCPI 5,5 %)")
     h = c.get("horizons", [10, 20, 30])
     if not (2 <= len(h) <= 3 and list(h) == sorted(set(h))):
         E.append("horizons : 2 ou 3 valeurs strictement croissantes")
@@ -123,6 +189,11 @@ def valider(c):
         E.append(f"économie d'impôt PER année 1 ({eco1:.0f} €) supérieure à l'impôt prévisionnel ({L.get('impot_annee')} €)")
     if has_per and "economie_annee1" not in c["per"]:
         W.append("économie d'impôt PER = versement × TMI (approximation) ; renseigner per.economie_annee1 si le cas est limite")
+    for chemin, t in _textes_client(c):
+        if re.search(r"\bSONCAS\b", t, re.I):
+            E.append(f"{chemin} : mention de SONCAS interdite dans le document")
+        for ctx in _credits(t):
+            E.append(f"{chemin} : « crédit » interdit côté client, écrire « financement » : …{ctx}…")
     return E, W
 
 
@@ -133,6 +204,13 @@ def controles_pdf(pdf, d, retenu):
     if n != attendu:
         E.append(f"{n} pages au lieu de {attendu}")
     txt = subprocess.run(["pdftotext", "-layout", pdf, "-"], capture_output=True, text=True).stdout
+    Et, Wt = controles_texte(txt, d, retenu)
+    return E + Et, W + Wt
+
+
+def controles_texte(txt, d, retenu):
+    """Contrôles du texte du PDF (pdftotext), séparés du rendu pour pouvoir être testés sans générer de PDF."""
+    E, W = [], []
     for mot in MOTS_INTERDITS:
         for m in re.finditer(mot, txt, flags=re.I):
             E.append(f"mot interdit « {m.group(0)} » : …{txt[max(0, m.start()-30):m.end()+30].strip()}…".replace("\n", " "))
@@ -143,10 +221,8 @@ def controles_pdf(pdf, d, retenu):
     if not d.get("has_per", True):
         for m in re.finditer(r"\bPER\b", txt):
             E.append("« PER » présent alors que le dossier est sans PER : …" + txt[max(0, m.start()-30):m.end()+30].strip().replace("\n", " ") + "…")
-    for m in re.finditer(r"cr[ée]dit", txt, flags=re.I):
-        ctx = txt[max(0, m.start()-25):m.end()+25].replace("\n", " ")
-        if "opération de crédit" not in ctx:
-            W.append(f"« crédit » : …{ctx.strip()}…")
+    for ctx in _credits(txt):       # « crédit » côté client : refus (mention légale « opération de crédit » exceptée)
+        E.append(f"« crédit » interdit côté client, écrire « financement » : …{ctx}…")
     if not retenu:
         # Les objectifs sont le projet de vie du client, validés un à un par Victor : un objectif peut parler d'emprunt ou de financement
         # (projet d'achat du client) sans que le levier de financement soit recommandé (règle du 30/11/2026, tous les supports).

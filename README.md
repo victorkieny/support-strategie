@@ -41,3 +41,15 @@ Loyers après le financement (simulateur du site, commit 011804b, branche `pierr
 `declare` (optionnel, page 1) : montants communiqués par le client à l'audit, affichés sous les leviers « Versement initial » (« Jusqu'à X € ») et « Versement mensuel » (« Jusqu'à X €/mois »), dans le style du titre du levier (même police, graisse, taille, gris) mais en minuscules, seule la première lettre en capitale, collés à ce titre (au-dessus du montant, la carte ne grandit pas), sans autre texte : c'est une donnée du client, pas un levier proposé, donc pas le style blanc du « jusqu'à » de la carte « Capacité de financement » (décision du 03/12/2026). Champs tous optionnels, absent = rien d'affiché et HTML identique à avant : `initial`, `mensuel`, `source` (texte, non affiché, pour la traçabilité). Contrôles : versement initial retenu ≤ `initial`, versement mensuel affiché (financement compris) ≤ `mensuel` ; une égalité est acceptée et la ligne s'affiche quand même. Exemple : `spec/client_declare_exemple.json`, test : `tests/test_declare.py`.
 
 `sous_titre` (optionnel, page 1) : texte de 20 à 240 caractères qui remplace le sous-titre par défaut (« Ce qui a été défini lors de notre rendez-vous du JJ mois AAAA, et ce que cela donne dans le temps. ») sous le titre. Champ absent = sous-titre par défaut, HTML inchangé ; `gen.py` refuse un texte hors bornes. Test : `tests/test_sous_titre.py`.
+
+## Contrôles de `gen.py` (branche `modif-controles-skill`, 03/12/2026)
+Entrées, refus avant tout rendu (un test par point, `tests/test_controle_*.py`) :
+- `hypotheses` : toute valeur différente des valeurs fixes (`model.HYP_DEFAUT` : AV et PER 5,5 %, SCPI en direct 5,5 %, fiscalité 20 %, revalorisation 0,5 %, SCPI en financement 5,5 %) est refusée, ainsi qu'une hypothèse inconnue ou non numérique ; les écrire à l'identique reste accepté (ne jamais les renseigner).
+- `financement.apport` : au moins `model.APPORT_MIN` (750 €) quand le financement est retenu.
+- `situation.composition` : le total doit égaler précaution + épargne à investir (+ assurance-vie existante) ; le message donne les deux sommes, l'écart et la précaution à retenir (précaution = composition − investir).
+- `leviers.annee_impot` : requis dès qu'il y a un PER (message lisible, plus de `KeyError` au rendu).
+- SONCAS et « crédit » (hors mention légale « opération de crédit ») sont refusés dans les textes du JSON (hors `declare.source` et `situation.precaution.label`, jamais affichés), ce qui permet de valider un JSON stocké sans générer de PDF.
+
+Sortie, refus après rendu (`controles_texte`, testable sans PDF) : mots interdits désormais SONCAS et « programm- » (glossaire : « versement mensuel ») ; « crédit » n'est plus un avertissement mais un refus.
+
+Vocabulaire : « Versements mensuels » (étape finale de la page de mise en place, et phrase d'introduction) remplace « versements programmés » côté client (test : `tests/test_versements_mensuels.py`). Provenance du versement initial mêlant livret et autre poste : noms seuls, sans montants (test : `tests/test_provenance_mixte.py`).

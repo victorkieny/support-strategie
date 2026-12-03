@@ -7,6 +7,7 @@ from engine import run_financement, run_direct_apres_equilibre, run_direct_leg
 MOIS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
 HYP_DEFAUT = {"taux_av_per": 0.055, "scpi_brut": 0.055, "fiscalite_comptant": 0.20, "scpi_reval": 0.005, "loyers_taux_simu": 0.055}
 APPORT_DEFAUT = 750
+APPORT_MIN = 750            # plancher de l'apport du financement (frais initiaux affichés « d'apport ») : valeur par défaut ajustable à la hausse seulement
 REINV_APRES = "apres_autofinancement"
 ROLES_AV = {          # page 3 : rôle de l'assurance-vie, choisi par Victor pour chaque client (av.role ; absent = « rentabiliser », texte historique)
     "rentabiliser": "Rentabiliser ton capital, tout en le gardant disponible.",
@@ -49,7 +50,7 @@ def prepare(c, version=None):
         "financement": fi["retenu"],
         "docs_fournis": c.get("docs_fournis", []),
         "mensuel_texte": c.get("mise_en_place", {}).get("mensuel_texte"),   # texte libre sous « Versement mensuel » (page 1), remplace la phrase par défaut
-        "deja_souscrit": c.get("mise_en_place", {}).get("deja_souscrit"),   # None ou {"montant": ..., "date": ...} : souscriptions faites, étape finale « versements programmés »
+        "deja_souscrit": c.get("mise_en_place", {}).get("deja_souscrit"),   # None ou {"montant": ..., "date": ...} : souscriptions faites, étape finale « versements mensuels »
         "sans_mise_en_place": bool(c.get("mise_en_place", {}).get("masquer_page", False)),   # True : page « mise en place » retirée, bloc « À savoir » en haut de la dernière page, pieds x/N recalculés
         "logement": {"statut": fi.get("logement", "locataire"), "par": fi.get("heberge_par", "la personne qui t’héberge")},   # locataire | heberge
         "pertinence": fi.get("pertinence", {}),

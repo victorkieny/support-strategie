@@ -153,7 +153,8 @@ def page1(d):
         agrege = len(noms) < len(s["origine"])
         ori_txt = "tes livrets bancaires" + (f" ({noms[0] if len(noms) == 1 else ', '.join(noms[:-1]) + ' et ' + noms[-1]})" if noms and not agrege else "")
     else:
-        ori = [f"{p['libelle']}&nbsp;({eur(p['montant'])})" for p in s["origine"]]
+        # provenance mixte (livret + PEA, compte courant...) : noms seuls, jamais de montants (décision du 03/12/2026, tous les supports)
+        ori = [p["libelle"] for p in s["origine"]]
         ori_txt = ori[0] if len(ori) == 1 else ", ".join(ori[:-1]) + " et " + ori[-1]
     ini_sub = f"Ce que tu peux investir dès le départ, prélevé sur {ori_txt}."
     mens_sub = f"Investi chaque mois de façon automatique, dont {num(d['fin']['effort'])}&nbsp;€ pour le financement." if hf else "Investi chaque mois de façon automatique."
@@ -1011,8 +1012,8 @@ def page7(d):
     n_top = len(top)
     for i_t, (col_t, t1_t, t2_t) in enumerate(top):
         nodes.append((xa[i_t], 40, 2 + i_t, col_t, t1_t, t2_t))
-    if ds:    # étape finale : mise en place des versements programmés
-        nodes.append((xa[n_top], 40, 2 + n_top, C["tan"], "Versements programmés", f"{ds.get('montant', 'montants à définir')}<br><b style='color:{C['tan']}'>{ds.get('date', '')}</b>"))
+    if ds:    # étape finale : mise en place des versements mensuels
+        nodes.append((xa[n_top], 40, 2 + n_top, C["tan"], "Versements mensuels", f"{ds.get('montant', 'montants à définir')}<br><b style='color:{C['tan']}'>{ds.get('date', '')}</b>"))
     if hf:
         nodes.append((xa[0], 196, 2, C["lev"], "Étude du financement", "étude personnalisée,<br>sans engagement"))
         nodes.append((xa[1], 196, 3, C["lev"], "SCPI en financement", f"{eur(f['emprunte'])} financés<br>si l’étude est retenue"))
@@ -1041,7 +1042,7 @@ def page7(d):
     lead_fin = ", tandis que la recherche de financement avance en parallèle" if hf else ""
     stcol = {"À fournir": "var(--gold)", "À signer": "var(--blue)", "Reçu": "#86a08a"}
     docs_html = "".join(f'<tr><td style="padding:3.5px 14px 3.5px 0;border-top:1px solid rgba(255,255,255,.08);font-size:10.5px">{a}</td><td style="padding:3.5px 0;border-top:1px solid rgba(255,255,255,.08);font-size:10px;font-weight:600;white-space:nowrap;color:{stcol[b]}">{"✓ " if b == "Reçu" else ""}{b}</td></tr>' for a, b in docs_rows(d))
-    lead7 = ("Les versements initiaux sont lancés. Prochaine étape, les versements programmés mensuels." if ds
+    lead7 = ("Les versements initiaux sont lancés. Prochaine étape, les versements mensuels." if ds
              else f"Tout commence par ta validation de la stratégie, puis viennent les souscriptions{lead_fin}.{per_lead}")
     inner = f"""
 <h2 style="font-size:41px;line-height:1.04;text-wrap:balance">Les prochaines étapes, dans l’ordre.</h2>
