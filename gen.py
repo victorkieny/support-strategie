@@ -2,7 +2,7 @@
 Étapes : contrôles des entrées -> calculs (simulateurs de Victor) -> HTML -> PDF -> contrôles du PDF."""
 import argparse, datetime, json, os, re, subprocess, sys
 
-from model import est_livret, LIVRETS_AGREGE, ROLES_AV
+from model import est_livret, LIVRETS_AGREGE, ROLES_AV, montants_leviers
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TMI_VALIDES = (0, 0.11, 0.30, 0.41, 0.45)       # barème de l'IR : à vérifier chaque année
@@ -29,6 +29,17 @@ def valider(c):
     ini = c["av"]["initial"] + c["scpi"]["initial"] + c["per"]["initial"] + (fi.get("apport", 750) if fi["retenu"] else 0)
     if ini != c["situation"]["investir"]:
         E.append(f"AV + SCPI + PER (initiaux)" + (" + apport" if fi["retenu"] else "") + f" = {ini} € ≠ épargne à investir {c['situation']['investir']} €")
+    dc = c.get("declare")
+    if dc is not None:
+        # montants communiqués par le client à l'audit, affichés sous « Versement initial » et « Versement mensuel » (page 1) : « jusqu'à X € » ; tout champ est optionnel
+        if not isinstance(dc, dict) or set(dc) - {"initial", "mensuel", "source"}:
+            E.append("declare : objet avec initial, mensuel (montants en €) et source (texte, non affiché), tous optionnels")
+        else:
+            nombres = {k: dc[k] for k in ("initial", "mensuel") if k in dc}
+            if any(isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0 for v in nombres.values()):
+                E.append("declare : montants en nombres strictement positifs (champ absent = rien d'affiché)")
+            elif "initial" in dc and ini > dc["initial"]:
+                E.append(f"versement initial retenu ({ini} €) supérieur au montant indiqué par le client à l'audit (declare.initial = {dc['initial']} €) : le document ne peut pas afficher « jusqu'à » un plafond dépassé ; où est l'écart ?")
     if c["av"].get("role") is not None and c["av"]["role"] not in ROLES_AV:
         E.append(f"av.role : {' ou '.join(ROLES_AV)}, ou champ absent (texte historique « rentabiliser »)")
     if c.get("page_relais") is not None and not isinstance(c["page_relais"], bool):
@@ -158,6 +169,13 @@ def main():
     import model, build
     v = datetime.date.fromisoformat(a.version).strftime("%d/%m/%Y") if a.version else None
     d = model.prepare(c, version=v)
+    dm = (c.get("declare") or {}).get("mensuel")
+    if dm is not None:
+        mens = montants_leviers(d)[1]
+        if mens > dm:
+            print("ÉCHEC — corriger avant génération :")
+            print(f"  ✗ versement mensuel affiché page 1 ({mens} €, financement compris) supérieur au montant indiqué par le client à l'audit (declare.mensuel = {dm} €) : où est l'écart ?")
+            sys.exit(1)
     if d.get("reinv_apres_sans_effet"):
         print("  ! scpi.reinvestir_loyers = apres_autofinancement : l'équilibre (loyers qui couvrent le financement) n'est jamais atteint pendant le financement ; "
               "l'option est sans effet, les loyers restent perçus (comme false). À signaler à Victor.")

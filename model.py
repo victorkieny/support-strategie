@@ -20,6 +20,14 @@ def est_livret(libelle):
     return bool(re.match(r"\s*(livret|ldds?\b|lep\b)", libelle, re.I))
 
 
+def montants_leviers(d):
+    """Montants affichés dans les leviers « Versement initial » et « Versement mensuel » (page 1) : source unique pour build.py et gen.py."""
+    hf = bool(d.get("financement"))
+    ini = d["av"]["initial"] + d["scpi"]["initial"] + d["per"]["initial"] + (d["fin"]["apport"] if hf else 0)
+    mens = d["av"]["mensuel"] + d["scpi"]["mensuel"] + d["per"]["mensuel"] + (d["fin"]["effort"] if hf else 0)
+    return ini, mens
+
+
 def prepare(c, version=None):
     """Transforme les entrées d'un client (cf. spec/client_exemple.json) en données prêtes pour build.py."""
     y, m, j = (int(x) for x in c["rdv"]["date"].split("-"))
@@ -47,6 +55,7 @@ def prepare(c, version=None):
         "horizons": tuple(c.get("horizons", (10, 20, 30))),
         "horizon_courbe": c.get("horizon_courbe"),            # page 5 : la courbe peut aller plus loin que les barres (None = dernier horizon)
         "leviers": c.get("leviers", {}),
+        "declare": c.get("declare") or {},                    # montants communiqués par le client à l'audit (initial, precaution, mensuel), affichés discrètement en page 1
         "has_per": (per["initial"] + per["mensuel"]) > 0,      # sans PER : 3 enveloppes (pas de colonne, de page ni de mention PER)
         "av": c["av"], "scpi": c["scpi"], "per": per,
         "fin": ({"apport": fi.get("apport", APPORT_DEFAUT), "emprunte": fi["emprunte"], "duree": fi["duree"],

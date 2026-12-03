@@ -1,6 +1,6 @@
 """Maquette — document « Stratégie patrimoniale » (HTML -> PDF). Données fictives, charte des slides de Victor."""
 import sys
-from model import DATA, eur, num, simulate, vases, evolution, evolution_reinv, revenu_passif_horizon, relais, est_livret, LIVRETS_AGREGE, ROLES_AV
+from model import DATA, montants_leviers, eur, num, simulate, vases, evolution, evolution_reinv, revenu_passif_horizon, relais, est_livret, LIVRETS_AGREGE, ROLES_AV
 
 C = dict(bg="#2a251f", card="#332d26", card2="#3b352d", line="#4a4339", text="#f1eee7", muted="#8e8a83",
          gold="#b49868", tan="#c3af8d", blue="#758aa4", prec="#9aa3ad", sage="#86a08a", lev="#5b9a6b")
@@ -133,15 +133,20 @@ def page1(d):
     prog = d["av"]["mensuel"] + d["scpi"]["mensuel"] + d["per"]["mensuel"]
     def col(c, t, m, sub):
         return f'<div><div style="height:2px;background:{c};margin-bottom:10px"></div><div class="lbl" style="color:{c}">{t}</div><div class="big" style="font-size:30px;margin:8px 0 6px">{eur(m)}</div><p style="font-size:10.5px;color:var(--muted)">{sub}</p></div>'
-    def lev(c, t, big, sub):
-        return f'<div class="card top" style="--c:{c};padding:20px 14px 18px"><div class="lbl" style="white-space:nowrap;letter-spacing:.1em">{t}</div><div class="big" style="margin:22px 0 10px;font-size:29px">{big}</div><p style="font-size:9.5px;color:var(--muted)">{sub}</p></div>'
+    def lev(c, t, big, sub, decl=""):
+        # decl : montant communiqué par le client à l'audit, en gris comme le titre du levier et collé à ce titre (et non au montant) : c'est une donnée du client, pas un levier proposé par Victor
+        decl_html = (f'<span style="position:absolute;left:0;top:100%;margin-top:1px;line-height:1.1;white-space:nowrap;text-transform:none">{decl}</span>') if decl else ""     # hérite du style du titre du levier (classe lbl : Inter, même graisse, même taille, même gris), mais sans les majuscules : seule la première lettre est en capitale
+        return f'<div class="card top" style="--c:{c};padding:20px 14px 18px"><div class="lbl" style="{"position:relative;" if decl else ""}white-space:nowrap;letter-spacing:.1em">{t}{decl_html}</div><div class="big" style="margin:22px 0 10px;font-size:29px">{big}</div><p style="font-size:9.5px;color:var(--muted)">{sub}</p></div>'
     L = d["leviers"]
     hp = d.get("has_per", True)
     hf = bool(d.get("financement"))
     imp_lev = lev(C['blue'], 'Impôt sur le revenu', eur(L['impot_annee']), f"L’impôt que tu devrais payer en {L['annee_impot']} sur tes revenus {int(L['annee_impot']) - 1}. L’objectif : en rediriger une partie dans ta poche, au service de tes propres intérêts.") if hp else ""
     n_lev = 2 + (1 if hp else 0) + (1 if hf else 0)       # versement initial, versement mensuel, + impôt (PER), + capacité de financement
-    ini = d['av']['initial'] + d['scpi']['initial'] + d['per']['initial'] + (d['fin']['apport'] if hf else 0)
-    mens = prog + (d['fin']['effort'] if hf else 0)
+    ini, mens = montants_leviers(d)
+    # montants communiqués par le client à l'audit : « jusqu'à X € » sous les deux leviers de versement (décision du 03/12/2026, tous les supports)
+    dc = d.get("declare", {})
+    decl_ini = ("Jusqu’à&nbsp;" + eur(dc["initial"])) if dc.get("initial") else ""
+    decl_mens = ("Jusqu’à&nbsp;" + eur(dc["mensuel"]) + "/mois") if dc.get("mensuel") else ""
     if all(est_livret(p["libelle"]) for p in s["origine"]):
         # provenance = livrets seulement : jamais de montant par livret (le client choisit d'où il prélève, règle du 30/11/2026)
         noms = [p["libelle"] for p in s["origine"] if p["libelle"].strip().lower() != LIVRETS_AGREGE.lower()]
@@ -182,8 +187,8 @@ def page1(d):
 <div>
   <div class="sec"><span class="n">03</span><span class="t">Les {n_lev} leviers</span></div>
   <div class="cols4" style="{'' if n_lev == 4 else 'grid-template-columns:' + ' '.join(['1fr'] * n_lev)}">
-    {lev(C['gold'], 'Versement initial', eur(ini), ini_sub)}
-    {lev(C['sage'], 'Versement mensuel', eur(mens) + '<span style="font-size:14px;letter-spacing:.02em">/mois</span>', mens_sub)}
+    {lev(C['gold'], 'Versement initial', eur(ini), ini_sub, decl_ini)}
+    {lev(C['sage'], 'Versement mensuel', eur(mens) + '<span style="font-size:14px;letter-spacing:.02em">/mois</span>', mens_sub, decl_mens)}
     {imp_lev}
     {cap_lev}
   </div>
