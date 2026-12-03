@@ -18,6 +18,9 @@ def valider(c):
     tit = c.get("titre")
     if tit is not None and not (isinstance(tit, list) and 1 <= len(tit) <= 2 and all(isinstance(x, str) and 8 <= len(x.strip()) <= 42 for x in tit)):
         E.append("titre : liste de 1 ou 2 lignes (8 à 42 caractères chacune), ou champ absent pour garder le titre par défaut")
+    stt = c.get("sous_titre")
+    if stt is not None and not (isinstance(stt, str) and 20 <= len(stt.strip()) <= 240):
+        E.append("sous_titre : texte de 20 à 240 caractères, ou champ absent pour garder le sous-titre par défaut (page 1)")
     if len(cl["prenoms"]) != (2 if cl["registre"] == "couple" else 1):
         E.append("prénoms : 2 pour un couple, 1 sinon")
     try:
