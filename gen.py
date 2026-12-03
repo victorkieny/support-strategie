@@ -145,8 +145,15 @@ def controles_pdf(pdf, d, retenu):
         if "opération de crédit" not in ctx:
             W.append(f"« crédit » : …{ctx.strip()}…")
     if not retenu:
-        for m in re.finditer(r"financement|Démultiplicatrice|emprunt", txt, flags=re.I):
-            E.append("mention du financement alors qu'il n'est pas retenu (objectif du client à reformuler ?) : …" + txt[max(0, m.start()-30):m.end()+30].strip().replace("\n", " ") + "…")
+        # Les objectifs sont le projet de vie du client, validés un à un par Victor : un objectif peut parler d'emprunt ou de financement
+        # (projet d'achat du client) sans que le levier de financement soit recommandé (règle du 30/11/2026, tous les supports).
+        # Seules les occurrences en plus de celles des objectifs trahissent un reliquat du levier dans le reste du document.
+        mots = r"financement|Démultiplicatrice|emprunt"
+        trouves = list(re.finditer(mots, txt, flags=re.I))
+        permis = len(re.findall(mots, " ".join(d.get("objectifs", [])), flags=re.I))
+        if len(trouves) > permis:
+            for m in trouves:
+                E.append("mention du financement alors qu'il n'est pas retenu (hors objectifs du client ; " + str(permis) + " occurrence(s) permise(s) dans les objectifs) : …" + txt[max(0, m.start()-30):m.end()+30].strip().replace("\n", " ") + "…")
     if retenu and d["fin"]["duree"] < 15:
         W.append(f"financement de {d['fin']['duree']} ans : page 4, la participation au financement disparaît avant l'horizon de 15 ans, à relire")
     if retenu and d["fin"]["annee_limite"] < d["fin"]["duree"]:
