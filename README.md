@@ -11,6 +11,114 @@ Dépôt **privé** : code uniquement, jamais de données client (dossier `client
 - Contrôles : entrées avant génération, PDF après (pages, mots interdits, autofinancement).
 - Tests : `python3 tests/run_all.py` lance tous les `tests/test_*.py` et doit afficher `OK n/n` (seule référence : aucun nombre de tests n'est écrit ailleurs).
 
+## Référence des champs du JSON
+Source unique de ce que lit le générateur (état de `main` au 04/12/2026). Légende de la colonne « Contrôles » :
+- **refus** : `gen.py` s'arrête avant tout rendu, avec un message lisible (`valider()`, ou `main()` quand c'est précisé) ;
+- **avertissement** : `gen.py` affiche `  ! …` et continue ;
+- **KeyError** : champ lu directement, sans message lisible : Python s'arrête avec une trace (à la validation ou à la préparation du modèle) ;
+- **aucun** : accepté tel quel, jamais vérifié par `gen.py` (le contrôle éventuel est manuel, côté skill).
+
+Aucun contrôle de type hors ceux indiqués : un montant écrit en texte (par exemple `av.initial`) provoque une erreur Python (`TypeError`), pas un message lisible. Un champ inconnu est ignoré sans avertissement (sauf `declare` et `hypotheses`).
+
+### Client, rendez-vous, titre
+| Champ | Type | Obligatoire / défaut | Contrôles de `gen.py` |
+|---|---|---|---|
+| `fictif` | booléen | défaut `false` | aucun. Vrai : pied de page « Maquette · données fictives » (exemples et tests uniquement) |
+| `client.registre` | `"tu"`, `"vous"` ou `"couple"` | obligatoire | refus hors de ces trois valeurs ; `main()` refuse en plus tout autre registre que `"tu"` (les textes « vous » et « couple » n'existent pas) ; KeyError si absent |
+| `client.prenoms` | liste de textes | obligatoire | refus si le nombre n'est pas 2 pour `"couple"`, 1 sinon ; KeyError si absent. Affichés joints par « et » |
+| `client.nom` | texte | obligatoire | KeyError à la préparation si absent. Nom complet : en-tête de chaque page et nom du fichier PDF (les caractères `\ / : * ? " < > \|` sont remplacés par une espace) |
+| `rdv.date` | texte `AAAA-MM-JJ` | obligatoire | refus si le format n'est pas une date ISO ; KeyError si absent. Affichée « J mois AAAA » ; fixe aussi les mois et années des pièces demandées (page de mise en place) |
+| `rdv.passe` | `"brouillon"` ou `"final"` | obligatoire | refus hors de ces deux valeurs, absent compris. Pied de page « Brouillon » en brouillon, vide en final |
+| `titre` | liste de 1 ou 2 textes | absent : « <Prénom> : ce que tu as, ce que tu veux, et comment y arriver. » | refus si ce n'est pas une liste de 1 ou 2 textes de 8 à 42 caractères (après suppression des espaces de bord). Au rendu, la taille se réduit si le titre déborde (plancher 26 px) |
+| `sous_titre` | texte | absent : « Ce qui a été défini lors de notre rendez-vous du J mois AAAA, et ce que cela donne dans le temps. » | refus hors de 20 à 240 caractères (après suppression des espaces de bord). `&` et `<` sont échappés. Test : `tests/test_sous_titre.py` |
+
+### Situation (pages 1 et 2)
+| Champ | Type | Obligatoire / défaut | Contrôles de `gen.py` |
+|---|---|---|---|
+| `situation.precaution.montant` | nombre (€) | obligatoire | KeyError si absent ; aucun contrôle propre, mais entre dans le contrôle de `situation.composition` |
+| `situation.precaution.label` | texte | facultatif | jamais affiché, jamais contrôlé |
+| `situation.precaution.texte` | texte | absent : « Pour les imprévus, vacances et envies à court terme » | aucun. Remplace la phrase sous l'épargne de précaution (page 2) ; la carte de détail de la précaution commence par « X € restent disponibles. ». La page 2 n'indique jamais où la précaution est détenue |
+| `situation.investir` | nombre (€) | obligatoire | KeyError si absent ; refus si différent de `av.initial + scpi.initial + per.initial + apport` (apport compté 0 sans financement retenu ; `av_existante` exclue) |
+| `situation.composition` | liste de 1 à 8 `{libelle, montant}` | obligatoire | refus si absente ou vide, hors de 1 à 8 postes, ou si un poste n'a pas de `libelle` ou de `montant` > 0. Refus si le total est inférieur à précaution + investir (+ AV existante) ; avertissement non bloquant s'il est supérieur (patrimoine relevé ni en précaution ni à investir). L'ordre du tableau est l'ordre d'affichage ; aucun tri, aucun contrôle de l'ordre. Tests : `tests/test_controle_composition.py` |
+| `situation.origine` | liste de `{libelle, montant}` | obligatoire | refus si absente ; total différent de `situation.investir` ; `libelle` absent de la composition ; montant supérieur au montant détenu. Exception : le poste global « Livrets bancaires » est accepté sans correspondance dans la composition, à condition que les postes de livret prélevés ne dépassent pas le total des livrets détenus. Un libellé est un livret s'il commence par « livret », « LDD », « LDDS » ou « LEP » |
+| `situation.av_existante.detail` | liste de 1 à 4 `{libelle, montant}` | absent : pas d'AV existante | refus si présent mais hors de 1 à 4 contrats ou si un contrat n'a pas de `libelle` ou de `montant` > 0. Comptée dans l'épargne disponible (page 2) et comme versement initial dans la projection (`model.simulate`) ; sans versement nouveau en AV (`av.initial` et `av.mensuel` à 0), l'enveloppe disparaît des étapes, des légendes et des hypothèses de projection. Test : `tests/test_av_existante.py` |
+| `objectifs` | liste de textes | obligatoire | KeyError à la préparation si absent. **Aucun contrôle du nombre ni du contenu** (1 à 4 objectifs et leur rédaction : règle de jugement du skill). Avertissement si un objectif contient « impôt 20AA » (écrire « impôt sur tes revenus AAAA »). Textes soumis aux contrôles SONCAS et « crédit » ; sans financement retenu, les mots de financement sont permis dans les objectifs (voir plus bas). Test : `tests/test_objectifs_emprunt.py` |
+
+Page 1, provenance du versement initial (`situation.origine`) : si tous les postes sont des livrets, « prélevé sur tes livrets bancaires » (suivi des noms entre parenthèses s'ils sont nommés, jamais de montant par livret) ; sinon, noms seuls sans montants (décision du 03/12/2026). Tests : `tests/test_livrets_bancaires.py`, `tests/test_provenance_mixte.py`.
+
+### Enveloppes (pages 2 à 6)
+| Champ | Type | Obligatoire / défaut | Contrôles de `gen.py` |
+|---|---|---|---|
+| `av.initial`, `av.mensuel` | nombres (€) | obligatoires | KeyError si absents ; participent au contrôle de `situation.investir` (initial) |
+| `av.role` | `"rentabiliser"` ou `"diversifier"` | absent : `"rentabiliser"` (texte historique) | refus hors de ces deux valeurs. Test : `tests/test_av_role.py` |
+| `scpi.initial`, `scpi.mensuel` | nombres (€) | obligatoires | KeyError si absents. Leur somme > 0 définit la présence d'une SCPI en direct |
+| `scpi.reinvestir_loyers` | `true`, `false` ou `"apres_autofinancement"` | obligatoire dès qu'il y a une SCPI en direct | refus s'il manque ou si la valeur est autre. `"apres_autofinancement"` : refus sans SCPI en direct ou sans financement retenu ; avertissement de `main()` si l'équilibre n'est jamais atteint pendant le financement (l'option est alors sans effet, comme `false`). `true` et `false` sont sans effet sans SCPI en direct. Tests : `tests/test_reinvestissement.py`, `tests/test_reinvest_apres.py` |
+| `per.initial`, `per.mensuel` | nombres (€) | obligatoires | KeyError si absents. Leur somme > 0 définit la présence d'un PER |
+| `per.economie_annee1` | nombre (€) | facultatif ; absent : `(initial + 12 × mensuel) × leviers.tmi` | refus s'il dépasse `leviers.impot_annee` (aussi sur la valeur calculée) ; avertissement « approximation » quand il est absent avec un PER |
+
+### Leviers
+| Champ | Type | Obligatoire / défaut | Contrôles de `gen.py` |
+|---|---|---|---|
+| `leviers.tmi` | 0, 0,11, 0,30, 0,41 ou 0,45 | obligatoire avec un PER ; facultatif sans | refus hors du barème `TMI_VALIDES` (à vérifier chaque année), dès qu'il y a un PER ou que le champ est présent |
+| `leviers.impot_annee` | nombre (€) | obligatoire avec un PER | refus s'il manque avec un PER ; pas de contrôle de type |
+| `leviers.annee_impot` | entier | obligatoire avec un PER | refus s'il manque avec un PER, ou hors de 2000 à 2100 (booléen refusé). Année de paiement de l'impôt : le levier affiche « l'impôt que tu devrais payer en `annee_impot` sur tes revenus `annee_impot` − 1 ». Test : `tests/test_controle_annee_impot.py` |
+| `leviers.capacite_mensualite` | nombre (€) | obligatoire avec un financement retenu | KeyError au rendu s'il manque ; aucun contrôle de valeur |
+
+### Financement (page 6 et levier de la page 1)
+| Champ | Type | Obligatoire / défaut | Contrôles de `gen.py` |
+|---|---|---|---|
+| `financement.retenu` | booléen | obligatoire | KeyError si absent. `false` : variante sans financement (pas de page 6, pas de levier, pas d'enveloppe « Démultiplicatrice »). Test : `tests/test_sans_financement.py` |
+| `financement.emprunte` | nombre (€) | obligatoire si retenu | refus hors de 10 000 à 500 000 € (plage du simulateur) ; KeyError si absent |
+| `financement.duree` | entier (années) | obligatoire si retenu | refus hors de 5 à 25 ans (plage du simulateur) ; KeyError si absent |
+| `financement.taux` | nombre (0,06 pour 6 %) | obligatoire si retenu | refus hors de 3 % à 7,5 % (plage du simulateur) ; KeyError si absent |
+| `financement.assurance` | nombre (0,0015 pour 0,15 %/an) | défaut 0,0 | aucun |
+| `financement.apport` | nombre (€) | défaut 750 | refus si inférieur à `APPORT_MIN` (750 €) quand le financement est retenu, ou si ce n'est pas un nombre (booléen refusé). Ignoré sans financement. Test : `tests/test_controle_apport.py` |
+| `financement.logement` | `"locataire"` ou `"heberge"` | défaut `"locataire"` | aucun : toute valeur autre que `"heberge"` vaut `"locataire"`. Lu aussi sans financement retenu : `"heberge"` change la ligne « Justificatif de domicile » de la page de mise en place |
+| `financement.heberge_par` | texte | défaut « la personne qui t’héberge » | aucun. Utilisé avec `"heberge"` (justificatif de domicile et attestation d'hébergement) |
+| `financement.pertinence` | objet `{revenus_stables, dossier_banque, negociation}` | défaut `{}` | aucun : clés lues comme booléens, autres clés ignorées. La carte « Pourquoi c'est pertinent pour toi » (page 6) n'apparaît que si au moins une clé est vraie |
+
+Sans financement retenu, `emprunte`, `duree`, `taux`, `assurance`, `pertinence` et `leviers.capacite_mensualite` sont ignorés par le modèle, mais `gen.py` ne refuse pas leur présence ; seuls les mots de financement dans le PDF sont refusés (voir « Contrôles du PDF »).
+
+### Page 5 et page « relais »
+| Champ | Type | Obligatoire / défaut | Contrôles de `gen.py` |
+|---|---|---|---|
+| `horizons` | liste de 2 ou 3 entiers (années) | défaut `[10, 20, 30]` | refus si la liste n'a pas 2 ou 3 valeurs strictement croissantes. Avertissement avec un financement retenu si le dernier horizon est inférieur ou égal à `financement.duree` (proposer durée + 5 ans). Test : `tests/test_horizon_apres_financement.py` |
+| `horizon_courbe` | entier (années) | absent : la courbe s'arrête au dernier horizon | refus si ce n'est pas un entier compris entre le dernier horizon et 50. Test : `tests/test_horizon_courbe.py` |
+| `page_relais` | booléen | absent : page affichée si le financement est retenu, jamais sinon | refus si ce n'est pas un booléen, ou si `true` sans financement retenu. `false` retire la page. Test : `tests/test_page_relais.py` |
+
+### Page de mise en place (`mise_en_place`, `docs_fournis`)
+| Champ | Type | Obligatoire / défaut | Contrôles de `gen.py` |
+|---|---|---|---|
+| `mise_en_place.masquer_page` | booléen | défaut `false` | refus si ce n'est pas un booléen. `true` retire la page (bloc « À savoir » au-dessus du bloc « Confidentiel » de la dernière page, onglet retiré, pieds `x/N` recalculés). Test : `tests/test_sans_mise_en_place.py` |
+| `mise_en_place.signe` | liste parmi `"scpi"`, `"per"`, `"av"` | absent : comportement standard | refus si la liste est vide, a un doublon ou une autre valeur ; refus avec `deja_souscrit` (exclusifs) ou `masquer_page` (sans objet) ; refus si une enveloppe listée a des montants à 0 |
+| `mise_en_place.deja_souscrit` | objet `{montant, date}` (textes affichés tels quels) | absent : comportement standard | aucun. Lu seulement sans financement retenu : étape finale « Versements mensuels » sous laquelle `montant` (défaut « montants à définir ») et `date` sont affichés ; marque toutes les enveloppes « ✓ Signé » |
+| `mise_en_place.mensuel_texte` | texte | absent : phrase par défaut sous « Versement mensuel » | aucun. Remplace la phrase de la page 1 ; en page 3, retire les « + 0 €/mois » |
+| `docs_fournis` | liste de clés | défaut `[]` | aucun : clés reconnues `identite`, `rib`, `domicile`, `paie_dec`, `paie3`, `releves3`, `impots`, `hebergement`, `bail` (statut « Reçu » ; les autres lignes sont « À fournir », et la ligne « Mandat de recherche » d'un financement retenu est toujours « À signer ») ; toute autre clé est ignorée |
+
+### Montants indiqués à l'audit (`declare`)
+Objet facultatif ; voir le paragraphe `declare` plus bas pour l'affichage.
+
+| Champ | Type | Contrôles de `gen.py` |
+|---|---|---|
+| `declare.initial` | nombre > 0 (€) | refus si le versement initial retenu (AV + SCPI + PER + apport) le dépasse |
+| `declare.mensuel` | nombre > 0 (€) | refus par `main()` après préparation si le versement mensuel affiché (financement compris) le dépasse |
+| `declare.source` | texte | jamais affiché, jamais contrôlé |
+
+`declare` doit être un objet, sans autre clé ; un montant doit être un nombre strictement positif (booléen refusé). Test : `tests/test_declare.py`.
+
+### Hypothèses (`hypotheses`)
+À ne jamais renseigner : les valeurs sont fixes (`model.HYP_DEFAUT`), jamais surchargées par client. Les écrire à l'identique est accepté.
+
+| Clé | Valeur fixe | Contrôles de `gen.py` |
+|---|---|---|
+| `taux_av_per` | 5,5 %/an | refus de toute autre valeur |
+| `scpi_brut` | 5,5 %/an de loyers (SCPI en direct) | refus de toute autre valeur |
+| `fiscalite_comptant` | 20 % (loyers de la SCPI en direct) | refus de toute autre valeur |
+| `scpi_reval` | 0,5 %/an (revalorisation des parts) | refus de toute autre valeur |
+| `loyers_taux_simu` | 5,5 %/an (SCPI en financement) | refus de toute autre valeur |
+
+Refus aussi pour une clé inconnue, une valeur non numérique (booléen compris) ou un champ qui n'est pas un objet. Test : `tests/test_controle_hypotheses.py`.
+
 ## Dépendances
 Python 3, Node 22, Playwright (Chromium via `/usr/bin/google-chrome`), poppler (`pdfinfo`, `pdftotext`), git.
 
@@ -42,16 +150,20 @@ Loyers après le financement (simulateur du site, commit 011804b, branche `pierr
 
 `declare` (optionnel, page 1) : montants communiqués par le client à l'audit, affichés sous les leviers « Versement initial » (« Jusqu'à X € ») et « Versement mensuel » (« Jusqu'à X €/mois »), dans le style du titre du levier (même police, graisse, taille, gris) mais en minuscules, seule la première lettre en capitale, collés à ce titre (au-dessus du montant, la carte ne grandit pas), sans autre texte : c'est une donnée du client, pas un levier proposé, donc pas le style blanc du « jusqu'à » de la carte « Capacité de financement » (décision du 03/12/2026). Champs tous optionnels, absent = rien d'affiché et HTML identique à avant : `initial`, `mensuel`, `source` (texte, non affiché, pour la traçabilité). Contrôles : versement initial retenu ≤ `initial`, versement mensuel affiché (financement compris) ≤ `mensuel` ; une égalité est acceptée et la ligne s'affiche quand même. Exemple : `spec/client_declare_exemple.json`, test : `tests/test_declare.py`.
 
-`sous_titre` (optionnel, page 1) : texte de 20 à 240 caractères qui remplace le sous-titre par défaut (« Ce qui a été défini lors de notre rendez-vous du JJ mois AAAA, et ce que cela donne dans le temps. ») sous le titre. Champ absent = sous-titre par défaut, HTML inchangé ; `gen.py` refuse un texte hors bornes. Test : `tests/test_sous_titre.py`.
+## Contrôles transversaux de `gen.py`
+Les contrôles propres à un champ sont dans la référence ci-dessus. Restent ici ceux qui portent sur l'ensemble du JSON ou sur le PDF.
 
-## Contrôles de `gen.py` (branche `modif-controles-skill`, 03/12/2026)
-Entrées, refus avant tout rendu (un test par point, `tests/test_controle_*.py`) :
-- `hypotheses` : toute valeur différente des valeurs fixes (`model.HYP_DEFAUT` : AV et PER 5,5 %, SCPI en direct 5,5 %, fiscalité 20 %, revalorisation 0,5 %, SCPI en financement 5,5 %) est refusée, ainsi qu'une hypothèse inconnue ou non numérique ; les écrire à l'identique reste accepté (ne jamais les renseigner).
-- `financement.apport` : au moins `model.APPORT_MIN` (750 €) quand le financement est retenu.
-- `situation.composition` (règle du 04/12/2026) : composition > précaution + épargne à investir (+ assurance-vie existante) : avertissement non bloquant « composition X € ≠ précaution + investir (+ AV existante) Y € : écart Z € à expliquer à Victor » (patrimoine relevé non affecté : PEA, crypto…, le PDF est généré) ; composition < cette somme : refus (il manque Z € dans la composition). Test : `tests/test_controle_composition.py`.
-- `leviers.annee_impot` : requis dès qu'il y a un PER (message lisible, plus de `KeyError` au rendu).
-- SONCAS et « crédit » (hors « opération de crédit » et « crédit d'impôt ») sont refusés dans les textes du JSON (hors `declare.source` et `situation.precaution.label`, jamais affichés), ce qui permet de valider un JSON stocké sans générer de PDF.
+Entrées, avant tout rendu (`valider()`, testable sans PDF) : les refus sont tous listés avant l'arrêt (`ÉCHEC — corriger avant génération`), les avertissements s'affichent sans bloquer. Un test par point : `tests/test_controle_*.py`.
+- Tous les textes du JSON susceptibles d'apparaître dans le PDF (hors `declare.source` et `situation.precaution.label`) sont parcourus : refus de « SONCAS » ; refus de « crédit » (exceptions : « opération de crédit » et « crédit d'impôt », depuis le 04/12/2026). Tests : `tests/test_controle_soncas.py`, `tests/test_controle_credit.py`.
+- `main()` ajoute deux refus (registre autre que `"tu"` ; `declare.mensuel` dépassé, après préparation du modèle) et deux messages (avertissement si l'option `"apres_autofinancement"` est sans effet ; information sur l'année de bascule quand elle s'applique).
 
-Sortie, refus après rendu (`controles_texte`, testable sans PDF) : mots interdits désormais SONCAS et « programm- » (glossaire : « versement mensuel ») ; « crédit » n'est plus un avertissement mais un refus (exceptions : « opération de crédit », « crédit d'impôt » depuis le 04/12/2026).
+Sortie, après rendu (`controles_pdf` et `controles_texte`, ce dernier testable sans PDF) :
+- Nombre de pages : 6 + 1 (financement retenu) + 1 (page « effort réel » présente) + 1 (page « relais ») − 1 (`mise_en_place.masquer_page`) ; tout autre nombre est refusé.
+- Mots interdits, refusés où qu'ils soient dans le PDF : « nous », « socle », « scénario(s) », « indépendant », « Prodémial », « de ta poche », « SONCAS », « programm- » (glossaire : « versement mensuel »).
+- Horizon écrit comme un âge (« estimé à N ans », « patrimoine à N ans ») : refusé, écrire « dans N ans ».
+- « PER » dans le PDF d'un dossier sans PER : refusé.
+- « crédit » (mêmes exceptions que ci-dessus) : refusé.
+- Sans financement retenu : tout mot « financement », « Démultiplicatrice » ou « emprunt » en plus de ceux des objectifs est refusé ; un objectif peut en parler quand c'est le projet d'achat du client (règle du 30/11/2026), le reste du document jamais (un échec signale un reliquat du levier hors objectifs, à corriger à la source).
+- Avertissements : financement de moins de 15 ans (la participation au financement disparaît avant l'horizon de 15 ans, page 4) ; autofinancement atteint avant le terme (page 6 à relire).
 
 Vocabulaire : « Versements mensuels » (étape finale de la page de mise en place, et phrase d'introduction) remplace « versements programmés » côté client (test : `tests/test_versements_mensuels.py`). Provenance du versement initial mêlant livret et autre poste : noms seuls, sans montants (test : `tests/test_provenance_mixte.py`).
