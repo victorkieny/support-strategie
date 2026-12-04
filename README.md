@@ -48,8 +48,8 @@ Entrées, refus avant tout rendu (un test par point, `tests/test_controle_*.py`)
 - `financement.apport` : au moins `model.APPORT_MIN` (750 €) quand le financement est retenu.
 - `situation.composition` (règle du 04/12/2026) : composition > précaution + épargne à investir (+ assurance-vie existante) : avertissement non bloquant « composition X € ≠ précaution + investir (+ AV existante) Y € : écart Z € à expliquer à Victor » (patrimoine relevé non affecté : PEA, crypto…, le PDF est généré) ; composition < cette somme : refus (il manque Z € dans la composition). Test : `tests/test_controle_composition.py`.
 - `leviers.annee_impot` : requis dès qu'il y a un PER (message lisible, plus de `KeyError` au rendu).
-- SONCAS et « crédit » (hors mention légale « opération de crédit ») sont refusés dans les textes du JSON (hors `declare.source` et `situation.precaution.label`, jamais affichés), ce qui permet de valider un JSON stocké sans générer de PDF.
+- SONCAS et « crédit » (hors « opération de crédit » et « crédit d'impôt ») sont refusés dans les textes du JSON (hors `declare.source` et `situation.precaution.label`, jamais affichés), ce qui permet de valider un JSON stocké sans générer de PDF.
 
-Sortie, refus après rendu (`controles_texte`, testable sans PDF) : mots interdits désormais SONCAS et « programm- » (glossaire : « versement mensuel ») ; « crédit » n'est plus un avertissement mais un refus.
+Sortie, refus après rendu (`controles_texte`, testable sans PDF) : mots interdits désormais SONCAS et « programm- » (glossaire : « versement mensuel ») ; « crédit » n'est plus un avertissement mais un refus (exceptions : « opération de crédit », « crédit d'impôt » depuis le 04/12/2026).
 
 Vocabulaire : « Versements mensuels » (étape finale de la page de mise en place, et phrase d'introduction) remplace « versements programmés » côté client (test : `tests/test_versements_mensuels.py`). Provenance du versement initial mêlant livret et autre poste : noms seuls, sans montants (test : `tests/test_provenance_mixte.py`).

@@ -33,10 +33,12 @@ def _textes_client(o, chemin=""):
 
 
 def _credits(txt):
-    """Occurrences de « crédit » hors mention légale « opération de crédit » (le client lit « financement », jamais « crédit »)."""
+    """Occurrences de « crédit » hors mentions exemptées : « opération de crédit » (mention légale) et « crédit d'impôt » (terme fiscal ; décision du 04/12/2026).
+    Le client lit « financement », jamais « crédit »."""
     tn = re.sub(r"\s+", " ", txt)
     return [tn[max(0, m.start() - 25):m.end() + 25].strip() for m in re.finditer(r"cr[ée]dit", tn, flags=re.I)
-            if "opération de crédit" not in tn[max(0, m.start() - 25):m.end() + 25]]
+            if "opération de crédit" not in tn[max(0, m.start() - 25):m.end() + 25]
+            and not re.match(r"cr[ée]dits? d[’'‘]\s?imp[ôo]ts?\b", tn[m.start():m.start() + 30], flags=re.I)]
 
 
 def valider(c):
@@ -220,7 +222,7 @@ def controles_texte(txt, d, retenu):
     if not d.get("has_per", True):
         for m in re.finditer(r"\bPER\b", txt):
             E.append("« PER » présent alors que le dossier est sans PER : …" + txt[max(0, m.start()-30):m.end()+30].strip().replace("\n", " ") + "…")
-    for ctx in _credits(txt):       # « crédit » côté client : refus (mention légale « opération de crédit » exceptée)
+    for ctx in _credits(txt):       # « crédit » côté client : refus (« opération de crédit » et « crédit d'impôt » exceptés)
         E.append(f"« crédit » interdit côté client, écrire « financement » : …{ctx}…")
     if not retenu:
         # Les objectifs sont le projet de vie du client, validés un à un par Victor : un objectif peut parler d'emprunt ou de financement
