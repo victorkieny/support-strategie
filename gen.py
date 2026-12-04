@@ -102,18 +102,17 @@ def valider(c):
         if not (1 <= len(comp) <= 8) or any(not p.get("libelle") or not p.get("montant", 0) > 0 for p in comp):
             E.append("situation.composition : 1 à 8 postes, chacun avec libelle et montant > 0")
         else:
-            # égalité exigée (règle du 29/11/2026) : la page 2 affiche précaution + à investir (+ AV existante) comme épargne disponible ; le patrimoine relevé doit l'égaler
+            # règle du 29/11/2026, assouplie le 04/12/2026 : la page 2 affiche précaution + à investir (+ AV existante) comme épargne disponible.
+            # Composition < somme : refus (des sommes affichées n'existent pas dans le patrimoine relevé). Composition > somme : avertissement non bloquant
+            # (patrimoine relevé qui n'est ni en précaution ni à investir : PEA, crypto, etc.), écart à expliquer.
             aet = sum(p.get("montant", 0) for p in ((c["situation"].get("av_existante") or {}).get("detail") or []) if isinstance(p, dict))
             prec, inv, tot = c["situation"]["precaution"]["montant"], c["situation"]["investir"], sum(p["montant"] for p in comp)
             attendu = prec + inv + aet
-            if abs(tot - attendu) >= 0.01:
+            if tot < attendu - 0.01:
                 somme = f"précaution {eur(prec)} + épargne à investir {eur(inv)}" + (f" + assurance-vie existante {eur(aet)}" if aet else "") + f" = {eur(attendu)}"
-                if tot > attendu:
-                    conseil = (f"{eur(tot - attendu)} de patrimoine relevé ne sont affectés ni à la précaution, ni à l'investissement : relever la précaution "
-                               f"(précaution = composition − investir{' − AV existante' if aet else ''} = {eur(tot - inv - aet)}) ou corriger la composition")
-                else:
-                    conseil = f"il manque {eur(attendu - tot)} dans la composition : où se trouvent ces sommes ?"
-                E.append(f"situation.composition : le patrimoine relevé ({eur(tot)}) ≠ l'épargne affichée en page 2 ({somme}) ; {conseil}")
+                E.append(f"situation.composition : le patrimoine relevé ({eur(tot)}) < l'épargne affichée en page 2 ({somme}) ; il manque {eur(attendu - tot)} dans la composition : où se trouvent ces sommes ?")
+            elif tot > attendu + 0.01:
+                W.append(f"composition {eur(tot)} ≠ précaution + investir (+ AV existante) {eur(attendu)} : écart {eur(tot - attendu)} à expliquer à Victor")
     ae = c["situation"].get("av_existante")
     if ae is not None:
         det = ae.get("detail") if isinstance(ae, dict) else None

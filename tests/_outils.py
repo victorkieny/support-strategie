@@ -21,6 +21,11 @@ def erreurs(c):
     return [norm(e) for e in gen.valider(c)[0]]
 
 
+def avertissements(c):
+    """Avertissements non bloquants de valider(c) (espaces normalisés)."""
+    return [norm(w) for w in gen.valider(c)[1]]
+
+
 def lancer_gen(c, tmp, version="2026-12-03"):
     """Lance gen.py sur le JSON c : retourne (processus, chemin du PDF ou None)."""
     chemin = os.path.join(tmp, "client.json")

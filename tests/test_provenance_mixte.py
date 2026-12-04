@@ -6,7 +6,7 @@ import os, re, tempfile
 from _outils import spec, lancer_gen, pages, conclure
 
 ko = {}
-COMPOSITION = 41250      # total de la composition du modèle : précaution = composition − investir (contrôle 5)
+COMPOSITION = 41250      # total de la composition du modèle : précaution = composition − investir (composition égale à la somme : aucun avertissement du contrôle 5)
 
 
 def phrase(c, tmp, nom):
