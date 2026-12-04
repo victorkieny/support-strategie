@@ -7,6 +7,7 @@ from engine import run_financement, run_direct_apres_equilibre, run_direct_leg
 MOIS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
 HYP_DEFAUT = {"taux_av_per": 0.055, "scpi_brut": 0.055, "fiscalite_comptant": 0.20, "scpi_reval": 0.005, "loyers_taux_simu": 0.055}
 APPORT_DEFAUT = 750
+APPORT_MIN = 750            # plancher de l'apport du financement (frais initiaux affichés « d'apport ») : valeur par défaut ajustable à la hausse seulement
 REINV_APRES = "apres_autofinancement"
 ROLES_AV = {          # page 3 : rôle de l'assurance-vie, choisi par Victor pour chaque client (av.role ; absent = « rentabiliser », texte historique)
     "rentabiliser": "Rentabiliser ton capital, tout en le gardant disponible.",
@@ -20,6 +21,14 @@ def est_livret(libelle):
     return bool(re.match(r"\s*(livret|ldds?\b|lep\b)", libelle, re.I))
 
 
+def montants_leviers(d):
+    """Montants affichés dans les leviers « Versement initial » et « Versement mensuel » (page 1) : source unique pour build.py et gen.py."""
+    hf = bool(d.get("financement"))
+    ini = d["av"]["initial"] + d["scpi"]["initial"] + d["per"]["initial"] + (d["fin"]["apport"] if hf else 0)
+    mens = d["av"]["mensuel"] + d["scpi"]["mensuel"] + d["per"]["mensuel"] + (d["fin"]["effort"] if hf else 0)
+    return ini, mens
+
+
 def prepare(c, version=None):
     """Transforme les entrées d'un client (cf. spec/client_exemple.json) en données prêtes pour build.py."""
     y, m, j = (int(x) for x in c["rdv"]["date"].split("-"))
@@ -31,6 +40,7 @@ def prepare(c, version=None):
     d = {
         "client": {"prenom": " et ".join(c["client"]["prenoms"]), "nom": c["client"]["nom"], "registre": c["client"]["registre"]},
         "titre": c.get("titre"),
+        "sous_titre": c.get("sous_titre"),                    # None : sous-titre par défaut de la page 1
         "date_rdv": f"{j} {MOIS_FR[m - 1]} {y}",
         "passe": c["rdv"].get("passe", "brouillon"),
         "fictif": c.get("fictif", False),                     # exemples et tests uniquement
@@ -40,7 +50,7 @@ def prepare(c, version=None):
         "financement": fi["retenu"],
         "docs_fournis": c.get("docs_fournis", []),
         "mensuel_texte": c.get("mise_en_place", {}).get("mensuel_texte"),   # texte libre sous « Versement mensuel » (page 1), remplace la phrase par défaut
-        "deja_souscrit": c.get("mise_en_place", {}).get("deja_souscrit"),   # None ou {"montant": ..., "date": ...} : souscriptions faites, étape finale « versements programmés »
+        "deja_souscrit": c.get("mise_en_place", {}).get("deja_souscrit"),   # None ou {"montant": ..., "date": ...} : souscriptions faites, étape finale « versements mensuels »
         "signe": c.get("mise_en_place", {}).get("signe"),   # None ou liste parmi "scpi", "per", "av" : enveloppes déjà signées (page « mise en place »), sans étape finale
         "sans_mise_en_place": bool(c.get("mise_en_place", {}).get("masquer_page", False)),   # True : page « mise en place » retirée, bloc « À savoir » en haut de la dernière page, pieds x/N recalculés
         "logement": {"statut": fi.get("logement", "locataire"), "par": fi.get("heberge_par", "la personne qui t’héberge")},   # locataire | heberge
@@ -48,6 +58,7 @@ def prepare(c, version=None):
         "horizons": tuple(c.get("horizons", (10, 20, 30))),
         "horizon_courbe": c.get("horizon_courbe"),            # page 5 : la courbe peut aller plus loin que les barres (None = dernier horizon)
         "leviers": c.get("leviers", {}),
+        "declare": c.get("declare") or {},                    # montants communiqués par le client à l'audit (initial, precaution, mensuel), affichés discrètement en page 1
         "has_per": (per["initial"] + per["mensuel"]) > 0,      # sans PER : 3 enveloppes (pas de colonne, de page ni de mention PER)
         "av": c["av"], "scpi": c["scpi"], "per": per,
         "fin": ({"apport": fi.get("apport", APPORT_DEFAUT), "emprunte": fi["emprunte"], "duree": fi["duree"],
@@ -64,8 +75,9 @@ def prepare(c, version=None):
     d["av_exist"] = ({"detail": ae["detail"], "total": sum(p["montant"] for p in ae["detail"])} if ae else None)
     d["av_cache"] = bool(ae) and (c["av"]["initial"] + c["av"]["mensuel"]) == 0
     d["has_sd"] = (c["scpi"]["initial"] + c["scpi"]["mensuel"]) > 0         # SCPI en direct (sinon : aucune mention de la SCPI en direct)
-    # page « relais » (optionnelle, financement retenu seulement) : à partir de quand les loyers couvrent la mensualité du financement
-    d["page_relais"] = bool(c.get("page_relais")) and fi["retenu"]
+    # page « relais » (financement retenu seulement) : à partir de quand les loyers couvrent la mensualité du financement.
+    # Affichée par défaut dès qu'un financement est retenu (décision du 03/12/2026) ; page_relais: false la retire explicitement
+    d["page_relais"] = (c.get("page_relais") is not False) and fi["retenu"]
     # loyers de la SCPI en direct réinvestis (choix du client, demandé avant chaque dossier) : jamais de valeur par défaut, cf. gen.py
     # scpi.reinvestir_loyers : true (tout réinvestir), false (rien), ou "apres_autofinancement" (loyers perçus tant que le financement n'est pas
     # couvert, puis les versements suivants réinvestissent leurs loyers : option « Réinvestir les loyers après l'autofinancement » du simulateur du site).

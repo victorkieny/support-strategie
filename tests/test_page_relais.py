@@ -1,5 +1,5 @@
-"""Test de la page optionnelle « Quand tes loyers prennent le relais » (champ page_relais, financement retenu seulement).
-Contrôles : page absente par défaut (8 pages) ; présente avec page_relais (9 pages, pieds « x/9 ») ; séries par année cohérentes (total = loyer SCPI financée
+"""Test de la page « Quand tes loyers prennent le relais » (financement retenu seulement ; affichée par défaut, retirée par page_relais: false, décision du 03/12/2026).
+Contrôles : page présente par défaut avec financement, champ absent (9 pages, pieds « x/9 ») ; retirée avec page_relais: false (8 pages) ; jamais produite sans financement ; séries par année cohérentes (total = loyer SCPI financée
 + loyers perçus de la SCPI en direct ; effort = mensualité - total, plancher 0 ; N = première année où le total couvre la mensualité) ;
 N = 7 de référence (simulateur 98162a1, même N que la bascule du mode « après autofinancement ») ; cas sans SCPI en direct : N jamais atteint, effort décroissant,
 texte « Pas avant la fin » ; réinvestissement total : seule la SCPI financée compte ; validation de gen.py ; les 7 autres tests ne sont pas touchés.
@@ -47,12 +47,17 @@ if any(r["effort"] > 0 for r in R["rows"] if r["annee"] >= R["N"]) or any(R["row
     ko["monotonie"] = "effort nul dès N, loyers perçus croissants"
 
 with tempfile.TemporaryDirectory() as tmp:
-    # page absente par défaut
+    # page présente par défaut (champ absent) avec financement retenu
     c0 = copy.deepcopy(c); c0.pop("page_relais")
     res, err = texte_pdf(c0, tmp, "defaut")
-    if err or res[0] != 8 or "prennent le relais" in res[1]:
-        ko["defaut"] = err or (res[0], "8 pages sans la page relais attendues")
-    # page présente
+    if err or res[0] != 9 or "Quand tes loyers prennent le relais" not in res[1] or "/9" not in res[1]:
+        ko["defaut"] = err or (res[0], "9 pages avec la page relais attendues par défaut")
+    # page retirée explicitement
+    cf = copy.deepcopy(c); cf["page_relais"] = False
+    res, err = texte_pdf(cf, tmp, "retiree")
+    if err or res[0] != 8 or "prennent le relais" in res[1] or "/8" not in res[1]:
+        ko["retiree"] = err or (res[0], "8 pages sans la page relais attendues avec page_relais: false")
+    # page présente (champ explicite à true)
     res, err = texte_pdf(c, tmp, "relais")
     if err:
         ko["relais"] = err
@@ -88,5 +93,16 @@ if "financement retenu" not in erreurs(lambda x: x["financement"].update(retenu=
     ko["valider:sans_financement"] = "page_relais doit être refusé sans financement retenu"
 if "page_relais" not in erreurs(lambda x: x.update(page_relais="oui")):
     ko["valider:type"] = "page_relais non booléen doit être refusé"
+# sans financement retenu : jamais de page, que le champ soit absent ou à false ; false reste accepté
+csf = charge("client_sans_financement_exemple.json")
+if model.prepare(csf, version="29/11/2026")["page_relais"]:
+    ko["sans_financement:defaut"] = "aucune page relais sans financement retenu"
+csf["page_relais"] = False
+if valider(csf)[0] or model.prepare(csf, version="29/11/2026")["page_relais"]:
+    ko["sans_financement:false"] = "page_relais: false sans financement doit être accepté, sans page"
+# valeur nulle : traitée comme l'absence (défaut = affichée)
+cn = charge("client_exemple.json"); cn["page_relais"] = None
+if not model.prepare(cn, version="29/11/2026")["page_relais"]:
+    ko["null"] = "page_relais null = défaut (affichée avec financement)"
 print("OK" if not ko else f"ÉCART : {ko}")
 sys.exit(1 if ko else 0)

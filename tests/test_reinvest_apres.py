@@ -66,7 +66,7 @@ else:
         else:
             pdf = [os.path.join(tmp, x) for x in os.listdir(tmp) if x.endswith(".pdf")][0]
             p4 = " ".join(subprocess.run(["pdftotext", "-f", "4", "-l", "4", "-layout", pdf, "-"], capture_output=True, text=True).stdout.split())
-            p7 = " ".join(subprocess.run(["pdftotext", "-f", "7", "-l", "7", "-layout", pdf, "-"], capture_output=True, text=True).stdout.split())
+            p7 = " ".join(subprocess.run(["pdftotext", "-f", "8", "-l", "8", "-layout", pdf, "-"], capture_output=True, text=True).stdout.split())
             if "Loyers réinvestis (SCPI en direct)" not in p4 or "Loyers perçus (SCPI)" not in p4 or f"À partir de la {N_REF}e année" not in p4:
                 ko["pdf:page4"] = "légendes « Loyers perçus » et « Loyers réinvestis », phrase « À partir de la 7e année »"
             if f"perçus jusqu’à la {N_REF}e année (équilibre du financement), puis réinvestis pour les versements suivants jusqu’à la fin du financement, tous les loyers étant perçus ensuite" not in p7:

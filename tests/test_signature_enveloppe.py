@@ -1,6 +1,6 @@
 """Test de l'option mise_en_place.signe : « ✓ Signé » sous les seules enveloppes listées (page « mise en place »).
 Contrôles : une seule mention « Signé » pour signe = ["scpi"], phrase « Déjà signé : la SCPI en direct. Restent à faire : le PER et l'assurance-vie. »,
-aucune étape « Versements programmés » (réservée à deja_souscrit), nombre de pages inchangé (7) ; sans l'option, aucune mention « Signé » ;
+aucune étape « Versements mensuels » (étape finale réservée à deja_souscrit), nombre de pages inchangé (7) ; sans l'option, aucune mention « Signé » ;
 valeurs invalides (enveloppe inconnue, liste vide, cumul avec deja_souscrit) refusées par gen.py.
 Usage : python3 tests/test_signature_enveloppe.py"""
 import json, os, re, subprocess, sys, tempfile
@@ -39,8 +39,11 @@ with tempfile.TemporaryDirectory() as tmp:
             ko["signé"] = f"{len(re.findall(r'✓ Signé', t))} mention(s) « ✓ Signé » au lieu de 1 (SCPI seule)"
         if "Déjà signé : la SCPI en direct." not in plat or "Restent à faire : le PER et l’assurance-vie" not in plat:
             ko["phrase"] = "phrase « Déjà signé… Restent à faire… » attendue"
-        if "Versements programmés" in t:
-            ko["étape finale"] = "l'étape « Versements programmés » est réservée à deja_souscrit"
+        mep = [pg for pg in t.split("\f") if "prochaines étapes" in pg]     # page de mise en place seule (« Versements mensuels » figure aussi dans la cascade fiscale du PER)
+        if len(mep) != 1:
+            ko["page mise en place"] = f"{len(mep)} page(s) « prochaines étapes » au lieu de 1"
+        elif "Versements mensuels" in mep[0]:
+            ko["étape finale"] = "l'étape « Versements mensuels » est réservée à deja_souscrit"
         if len(t.split("\f")[:-1]) != 7:
             ko["pages"] = f"{len(t.split(chr(12))[:-1])} pages au lieu de 7"
     # sans l'option : aucune mention « Signé », phrase par défaut

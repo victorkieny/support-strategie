@@ -1,8 +1,7 @@
 """Test de la règle du 30/11/2026 : la page 2 ne dit jamais où l'épargne de précaution est détenue, et la provenance du versement
 initial (page 1) n'affiche jamais de montant par livret quand elle ne vient que de livrets.
 Contrôles : (1) origine = poste global « Livrets bancaires » -> « prélevé sur tes livrets bancaires », sans montant ni nom de livret ;
-(2) origine = livrets nommés -> « tes livrets bancaires (Livret A et LDDS) », sans montants ; (3) origine mêlant livret et PEA -> noms et
-montants inchangés ; (4) page 2 : « restent disponibles. » sans « instantanément » ni « sur ton » ; (5) poste global > livrets détenus refusé.
+(2) origine = livrets nommés -> « tes livrets bancaires (Livret A et LDDS) », sans montants ; (3) origine mêlant livret et PEA -> noms seuls, sans montants (décision du 03/12/2026) ; (4) page 2 : « restent disponibles. » sans « instantanément » ni « sur ton » ; (5) poste global > livrets détenus refusé.
 Usage : python3 tests/test_livrets_bancaires.py"""
 import json, os, re, subprocess, sys, tempfile
 ICI = os.path.dirname(os.path.abspath(__file__))
@@ -57,8 +56,8 @@ with tempfile.TemporaryDirectory() as tmp:
             ko["nommes"] = "« tes livrets bancaires (Livret A et LDDS) » attendu en page 1, sans montants"
         if nom in ("global", "nommes") and re.search(r"prélevé sur[^.]*\d\s*€", p1.split("prélevé sur")[-1][:120]):
             ko[f"montants {nom}"] = "aucun montant par livret attendu dans la provenance"
-        if nom == "mixte" and not re.search(r"prélevé sur Livret A.*\(\d[\d  ]* €\).*PEA", p1):
-            ko["mixte"] = "provenance avec PEA : noms et montants attendus (comportement inchangé)"
+        if nom == "mixte" and not re.search(r"prélevé sur Livret A, LDDS et PEA\.", p1):
+            ko["mixte"] = "provenance avec PEA : noms seuls attendus, sans montants (décision du 03/12/2026 ; détail dans test_provenance_mixte.py)"
         if re.search(r"instantanément|sur ton Livret", p2, re.I):
             ko[f"page 2 {nom}"] = "lieu de détention ou « instantanément » encore présent en page 2"
         if not re.search(r"restent disponibles\. C’est un matelas", p2):
