@@ -1,6 +1,6 @@
 """Maquette — document « Stratégie patrimoniale » (HTML -> PDF). Données fictives, charte des slides de Victor."""
 import sys
-from model import DATA, eur, num, simulate, vases, evolution, evolution_reinv, revenu_passif_horizon, relais
+from model import DATA, montants_leviers, eur, num, simulate, vases, evolution, evolution_reinv, revenu_passif_horizon, relais, est_livret, LIVRETS_AGREGE, ROLES_AV
 
 C = dict(bg="#2a251f", card="#332d26", card2="#3b352d", line="#4a4339", text="#f1eee7", muted="#8e8a83",
          gold="#b49868", tan="#c3af8d", blue="#758aa4", prec="#9aa3ad", sage="#86a08a", lev="#5b9a6b")
@@ -133,17 +133,29 @@ def page1(d):
     prog = d["av"]["mensuel"] + d["scpi"]["mensuel"] + d["per"]["mensuel"]
     def col(c, t, m, sub):
         return f'<div><div style="height:2px;background:{c};margin-bottom:10px"></div><div class="lbl" style="color:{c}">{t}</div><div class="big" style="font-size:30px;margin:8px 0 6px">{eur(m)}</div><p style="font-size:10.5px;color:var(--muted)">{sub}</p></div>'
-    def lev(c, t, big, sub):
-        return f'<div class="card top" style="--c:{c};padding:20px 14px 18px"><div class="lbl" style="white-space:nowrap;letter-spacing:.1em">{t}</div><div class="big" style="margin:22px 0 10px;font-size:29px">{big}</div><p style="font-size:9.5px;color:var(--muted)">{sub}</p></div>'
+    def lev(c, t, big, sub, decl=""):
+        # decl : montant communiqué par le client à l'audit, en gris comme le titre du levier et collé à ce titre (et non au montant) : c'est une donnée du client, pas un levier proposé par Victor
+        decl_html = (f'<span style="position:absolute;left:0;top:100%;margin-top:1px;line-height:1.1;white-space:nowrap;text-transform:none">{decl}</span>') if decl else ""     # hérite du style du titre du levier (classe lbl : Inter, même graisse, même taille, même gris), mais sans les majuscules : seule la première lettre est en capitale
+        return f'<div class="card top" style="--c:{c};padding:20px 14px 18px"><div class="lbl" style="{"position:relative;" if decl else ""}white-space:nowrap;letter-spacing:.1em">{t}{decl_html}</div><div class="big" style="margin:22px 0 10px;font-size:29px">{big}</div><p style="font-size:9.5px;color:var(--muted)">{sub}</p></div>'
     L = d["leviers"]
     hp = d.get("has_per", True)
     hf = bool(d.get("financement"))
     imp_lev = lev(C['blue'], 'Impôt sur le revenu', eur(L['impot_annee']), f"L’impôt que tu devrais payer en {L['annee_impot']} sur tes revenus {int(L['annee_impot']) - 1}. L’objectif : en rediriger une partie dans ta poche, au service de tes propres intérêts.") if hp else ""
     n_lev = 2 + (1 if hp else 0) + (1 if hf else 0)       # versement initial, versement mensuel, + impôt (PER), + capacité de financement
-    ini = d['av']['initial'] + d['scpi']['initial'] + d['per']['initial'] + (d['fin']['apport'] if hf else 0)
-    mens = prog + (d['fin']['effort'] if hf else 0)
-    ori = [f"{p['libelle']}&nbsp;({eur(p['montant'])})" for p in s["origine"]]
-    ori_txt = ori[0] if len(ori) == 1 else ", ".join(ori[:-1]) + " et " + ori[-1]
+    ini, mens = montants_leviers(d)
+    # montants communiqués par le client à l'audit : « jusqu'à X € » sous les deux leviers de versement (décision du 03/12/2026, tous les supports)
+    dc = d.get("declare", {})
+    decl_ini = ("Jusqu’à&nbsp;" + eur(dc["initial"])) if dc.get("initial") else ""
+    decl_mens = ("Jusqu’à&nbsp;" + eur(dc["mensuel"]) + "/mois") if dc.get("mensuel") else ""
+    if all(est_livret(p["libelle"]) for p in s["origine"]):
+        # provenance = livrets seulement : jamais de montant par livret (le client choisit d'où il prélève, règle du 30/11/2026)
+        noms = [p["libelle"] for p in s["origine"] if p["libelle"].strip().lower() != LIVRETS_AGREGE.lower()]
+        agrege = len(noms) < len(s["origine"])
+        ori_txt = "tes livrets bancaires" + (f" ({noms[0] if len(noms) == 1 else ', '.join(noms[:-1]) + ' et ' + noms[-1]})" if noms and not agrege else "")
+    else:
+        # provenance mixte (livret + PEA, compte courant...) : noms seuls, jamais de montants (décision du 03/12/2026, tous les supports)
+        ori = [p["libelle"] for p in s["origine"]]
+        ori_txt = ori[0] if len(ori) == 1 else ", ".join(ori[:-1]) + " et " + ori[-1]
     ini_sub = f"Ce que tu peux investir dès le départ, prélevé sur {ori_txt}."
     mens_sub = f"Investi chaque mois de façon automatique, dont {num(d['fin']['effort'])}&nbsp;€ pour le financement." if hf else "Investi chaque mois de façon automatique."
     if d.get("mensuel_texte"):
@@ -176,8 +188,8 @@ def page1(d):
 <div>
   <div class="sec"><span class="n">03</span><span class="t">Les {n_lev} leviers</span></div>
   <div class="cols4" style="{'' if n_lev == 4 else 'grid-template-columns:' + ' '.join(['1fr'] * n_lev)}">
-    {lev(C['gold'], 'Versement initial', eur(ini), ini_sub)}
-    {lev(C['sage'], 'Versement mensuel', eur(mens) + '<span style="font-size:14px;letter-spacing:.02em">/mois</span>', mens_sub)}
+    {lev(C['gold'], 'Versement initial', eur(ini), ini_sub, decl_ini)}
+    {lev(C['sage'], 'Versement mensuel', eur(mens) + '<span style="font-size:14px;letter-spacing:.02em">/mois</span>', mens_sub, decl_mens)}
     {imp_lev}
     {cap_lev}
   </div>
@@ -293,7 +305,7 @@ def page3(d):
     cards = [
         (C["gold"], "Capitalisante", "Assurance-vie",
          (f"{eur(d['av_exist']['total'])} déjà constitués" if d.get("av_cache") else f"{eur(d['av_exist']['total'] + d['av']['initial'])}{_mois(d['av']['mensuel'])}") if d.get("av_exist") else f"{eur(d['av']['initial'])}{_mois(d['av']['mensuel'])}",
-         "Rentabiliser ton capital, tout en le gardant disponible.",
+         ROLES_AV[d["av"].get("role", "rentabiliser")],
          "Unités de compte : le capital n’est pas garanti."),
         (C["sage"], "Distribuante", "SCPI en direct", f"{eur(d['scpi']['initial'])}{_mois(d['scpi']['mensuel'])}",
          ("Maximiser ton futur complément de revenus passifs en réinvestissant les loyers perçus chaque mois." if d["reinv"] else "Créer un complément de revenus passifs, grâce aux loyers perçus chaque mois."),
@@ -347,7 +359,7 @@ def page3(d):
     note3 = (f"""  <div class="note" style="margin:10px 0 6px">Pour la SCPI en financement&nbsp;:
 <ul style="margin:5px 0 0;padding-left:14px;list-style:disc;font-size:9px;line-height:1.45;color:var(--muted)">
 <li class="note" style="margin-bottom:5px">Le montant mensuel est ta participation au financement au départ, qui pourra diminuer d’année en année du fait de la revalorisation des parts de SCPI financées.</li>
-<li class="note">Tu possèdes {eur(f['emprunte'])} de parts, mais tu dois {eur(f['emprunte'])} à la banque&nbsp;: au départ, ça s’annule, donc ce n’est pas compté ici. À mesure que tu rembourses, la part qui t’appartient réellement grandit, jusqu’à la totalité.</li>
+<li class="note">Tu possèdes {eur(f['emprunte'])} de SCPI, mais tu dois {eur(f['emprunte'])} à la banque. Au départ, ça s’annule, ça n’est donc pas compté comme un versement initial ici. À mesure que tu rembourses la banque, la part qui t’appartient réellement grandit, jusqu’à la totalité.</li>
 </ul></div>""" if hf else "")
     inner = f"""
 <h2 style="font-size:41px;line-height:1.04;text-wrap:balance">À chaque enveloppe son rôle, au service de tes objectifs.</h2>
@@ -1008,13 +1020,16 @@ def page7(d):
         top.append((C["blue"], "PER", f"{eur(d['per']['initial'])}<br>+ {num(d['per']['mensuel'])}\u00a0€/mois<br><b style='color:{C['blue']}'>avant le 31/12</b>"))
     if av_on:
         top.append((C["gold"], "Assurance-vie", f"{eur(d['av']['initial'])}<br>+ {num(d['av']['mensuel'])}\u00a0€/mois"))
+    tkeys = (["scpi"] if d["has_sd"] else []) + (["per"] if hp else []) + (["av"] if av_on else [])
     if ds:    # souscriptions déjà faites : mention « Signé » sous chaque enveloppe
         top = [(c_, t1_, t2_.replace("<br>+ 0\u00a0€/mois", "") + f"<br><b style='color:#86a08a'>✓ Signé</b>") for c_, t1_, t2_ in top]
+    elif d.get("signe"):    # signature par enveloppe (mise_en_place.signe) : « ✓ Signé » seulement sous les enveloppes listées, pas d'étape finale
+        top = [(c_, t1_, t2_ + (f"<br><b style='color:#86a08a'>✓ Signé</b>" if k_ in d["signe"] else "")) for (c_, t1_, t2_), k_ in zip(top, tkeys)]
     n_top = len(top)
     for i_t, (col_t, t1_t, t2_t) in enumerate(top):
         nodes.append((xa[i_t], 40, 2 + i_t, col_t, t1_t, t2_t))
-    if ds:    # étape finale : mise en place des versements programmés
-        nodes.append((xa[n_top], 40, 2 + n_top, C["tan"], "Versements programmés", f"{ds.get('montant', 'montants à définir')}<br><b style='color:{C['tan']}'>{ds.get('date', '')}</b>"))
+    if ds:    # étape finale : mise en place des versements mensuels
+        nodes.append((xa[n_top], 40, 2 + n_top, C["tan"], "Versements mensuels", f"{ds.get('montant', 'montants à définir')}<br><b style='color:{C['tan']}'>{ds.get('date', '')}</b>"))
     if hf:
         nodes.append((xa[0], 196, 2, C["lev"], "Étude du financement", "étude personnalisée,<br>sans engagement"))
         nodes.append((xa[1], 196, 3, C["lev"], "SCPI en financement", f"{eur(f['emprunte'])} financés<br>si l’étude est retenue"))
@@ -1043,7 +1058,15 @@ def page7(d):
     lead_fin = ", tandis que la recherche de financement avance en parallèle" if hf else ""
     stcol = {"À fournir": "var(--gold)", "À signer": "var(--blue)", "Reçu": "#86a08a"}
     docs_html = "".join(f'<tr><td style="padding:3.5px 14px 3.5px 0;border-top:1px solid rgba(255,255,255,.08);font-size:10.5px">{a}</td><td style="padding:3.5px 0;border-top:1px solid rgba(255,255,255,.08);font-size:10px;font-weight:600;white-space:nowrap;color:{stcol[b]}">{"✓ " if b == "Reçu" else ""}{b}</td></tr>' for a, b in docs_rows(d))
-    lead7 = ("Les versements initiaux sont lancés. Prochaine étape, les versements programmés mensuels." if ds
+    NOMS_ENV = {"scpi": "la SCPI en direct", "per": "le PER", "av": "l’assurance-vie"}
+    sg7 = [k for k in tkeys if k in (d.get("signe") or [])] if not ds else []
+    rest7 = [k for k in tkeys if k not in sg7]
+    _liste = lambda ks: ks[0] if len(ks) == 1 else ", ".join(ks[:-1]) + " et " + ks[-1]
+    lead_sg = (f"Déjà signé&nbsp;: {_liste([NOMS_ENV[k] for k in sg7])}."
+               + (f" Restent à faire&nbsp;: {_liste([NOMS_ENV[k] for k in rest7])}{lead_fin}." if rest7 else "")
+               + per_lead) if sg7 else None
+    lead7 = ("Les versements initiaux sont lancés. Prochaine étape, les versements mensuels." if ds
+             else lead_sg if lead_sg
              else f"Tout commence par ta validation de la stratégie, puis viennent les souscriptions{lead_fin}.{per_lead}")
     inner = f"""
 <h2 style="font-size:41px;line-height:1.04;text-wrap:balance">Les prochaines étapes, dans l’ordre.</h2>

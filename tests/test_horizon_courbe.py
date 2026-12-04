@@ -53,7 +53,7 @@ def gen(c):
         return r.returncode, pages, (r.stdout + r.stderr)[-300:]
 
 rc, pages, sortie = gen(base30)
-if rc != 0 or pages != 8:
+if rc != 0 or pages != 9:     # financement retenu : page relais incluse par défaut (03/12/2026)
     ko["gen_30"] = (rc, pages, sortie)
 # phrase de couverture : cas avec seuil atteint (client_exemple : financement 25 ans) et cas sans loyers perçus (réinvestis)
 for nom, mod in (("client_exemple.json", {}), ("client_reinvest_exemple.json", {}), ("client_exemple.json:versements_eleves", {"av": 3000})):
