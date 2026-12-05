@@ -1031,7 +1031,7 @@ def page7(d):
     if ds:    # étape finale : mise en place des versements mensuels
         nodes.append((xa[n_top], 40, 2 + n_top, C["tan"], "Versements mensuels", f"{ds.get('montant', 'montants à définir')}<br><b style='color:{C['tan']}'>{ds.get('date', '')}</b>"))
     if hf:
-        nodes.append((xa[0], 196, 2, C["lev"], "Étude du financement", "étude personnalisée,<br>sans engagement"))
+        nodes.append((xa[0], 196, 2, C["lev"], "Étude du financement", "étude personnalisée,<br>sans engagement" + ("<br><b style='color:#86a08a'>✓ Réalisée</b>" if d.get("etude_faite") else "")))
         nodes.append((xa[1], 196, 3, C["lev"], "SCPI en financement", f"{eur(f['emprunte'])} financés<br>si l’étude est retenue"))
     H7 = 268 if hf else 120
     svg = f'<svg style="position:absolute;left:0;top:0" width="{W}" height="{H7}" viewBox="0 0 {W} {H7}"><defs><marker id="ah7" markerWidth="9" markerHeight="9" refX="6" refY="4.5" orient="auto"><path d="M1 1 L7 4.5 L1 8" fill="none" stroke="{C["gold"]}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>'
@@ -1055,16 +1055,19 @@ def page7(d):
     frise += "</div>"
     an_rdv = d["date_rdv"].split()[-1]
     per_lead = f" À retenir&nbsp;: le PER est à mettre en place avant le 31&nbsp;décembre pour compter dès tes impôts {an_rdv}." if hp else ""
-    lead_fin = ", tandis que la recherche de financement avance en parallèle" if hf else ""
+    lead_fin = ", tandis que la recherche de financement avance en parallèle" if hf and not d.get("etude_faite") else ""
     stcol = {"À fournir": "var(--gold)", "À signer": "var(--blue)", "Reçu": "#86a08a"}
     docs_html = "".join(f'<tr><td style="padding:3.5px 14px 3.5px 0;border-top:1px solid rgba(255,255,255,.08);font-size:10.5px">{a}</td><td style="padding:3.5px 0;border-top:1px solid rgba(255,255,255,.08);font-size:10px;font-weight:600;white-space:nowrap;color:{stcol[b]}">{"✓ " if b == "Reçu" else ""}{b}</td></tr>' for a, b in docs_rows(d))
     NOMS_ENV = {"scpi": "la SCPI en direct", "per": "le PER", "av": "l’assurance-vie"}
     sg7 = [k for k in tkeys if k in (d.get("signe") or [])] if not ds else []
     rest7 = [k for k in tkeys if k not in sg7]
     _liste = lambda ks: ks[0] if len(ks) == 1 else ", ".join(ks[:-1]) + " et " + ks[-1]
-    lead_sg = (f"Déjà signé&nbsp;: {_liste([NOMS_ENV[k] for k in sg7])}."
-               + (f" Restent à faire&nbsp;: {_liste([NOMS_ENV[k] for k in rest7])}{lead_fin}." if rest7 else "")
-               + per_lead) if sg7 else None
+    ef7 = hf and bool(d.get("etude_faite"))     # étude du financement réalisée : la SCPI en financement rejoint les étapes restantes
+    rest_n = [NOMS_ENV[k] for k in rest7] + (["la SCPI en financement"] if ef7 else [])
+    lead_sg = ((f"Déjà signé&nbsp;: {_liste([NOMS_ENV[k] for k in sg7])}." if sg7 else "")
+               + (" Étude du financement réalisée." if ef7 else "")
+               + (f" Restent à faire&nbsp;: {_liste(rest_n)}{lead_fin}." if rest_n else "")
+               + per_lead).strip() if (sg7 or ef7) else None
     lead7 = ("Les versements initiaux sont lancés. Prochaine étape, les versements mensuels." if ds
              else lead_sg if lead_sg
              else f"Tout commence par ta validation de la stratégie, puis viennent les souscriptions{lead_fin}.{per_lead}")

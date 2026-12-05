@@ -186,6 +186,14 @@ def valider(c):
             E.append("mise_en_place.signe est sans objet avec masquer_page (la page est retirée)")
         elif any(k in sg and not c[k].get("initial", 0) + c[k].get("mensuel", 0) for k in ok_env):
             E.append("mise_en_place.signe : enveloppe absente du dossier (montants à 0)")
+    ef = c.get("mise_en_place", {}).get("etude_financement_faite")
+    if ef is not None:
+        if not isinstance(ef, bool):
+            E.append("mise_en_place.etude_financement_faite : true ou false, ou champ absent")
+        elif ef and not fi["retenu"]:
+            E.append("mise_en_place.etude_financement_faite : sans objet sans financement retenu")
+        elif ef and c.get("mise_en_place", {}).get("masquer_page"):
+            E.append("mise_en_place.etude_financement_faite est sans objet avec masquer_page (la page est retirée)")
     hc = c.get("horizon_courbe")
     if hc is not None and not (isinstance(hc, int) and max(h) <= hc <= 50):
         E.append("horizon_courbe : entier entre le dernier horizon et 50 ans (courbe de la page 5), ou champ absent")
