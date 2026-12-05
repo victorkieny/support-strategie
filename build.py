@@ -1039,12 +1039,27 @@ def page7(d):
     if ds:    # trait doré (sans flèche) de la validation à la dernière souscription, puis flèche vers la mise en place des versements
         svg += f'<path d="M{x1:g} 40 H{xa[len(top) - 1]:g}" stroke="{C["gold"]}" stroke-width="1.8"/>'
         svg += f'<path d="M{xa[len(top) - 1]+20:g} 40 H{xa[len(top)]-22:g}" fill="none" stroke="{C["gold"]}" stroke-width="1.6" marker-end="url(#ah7)"/>'
+    # étapes réalisées : trait plein doré à la place de la flèche d'entrée et entre étapes faites, flèche juste avant la première étape à faire
+    kd = 0 if ds else next((i_ for i_, k_ in enumerate(tkeys) if k_ not in (d.get("signe") or [])), len(tkeys))   # enveloppes signées en tête de ligne
+    fd = hf and bool(d.get("etude_faite"))
+    mk = lambda done: "" if done else ' marker-end="url(#ah7)"'
+    def jalons(y, xs, nb, total):
+        """trait doré entre les nb premières étapes, puis flèche vers l'étape suivante s'il en reste"""
+        o = ""
+        for i_ in range(nb - 1):
+            o += f'<path d="M{xs[i_]:g} {y} H{xs[i_ + 1]:g}" stroke="{C["gold"]}" stroke-width="1.8"/>'
+        if 0 < nb < total:
+            o += f'<path d="M{xs[nb - 1] + 20:g} {y} H{xs[nb] - 22:g}" fill="none" stroke="{C["gold"]}" stroke-width="1.6" marker-end="url(#ah7)"/>'
+        return o
     if hf:
         svg += f'<path d="M{xa[0]} 196 H{xa[1]}" stroke="{C["line"]}" stroke-width="3"/>'
-        svg += f'<path d="M{x1+18:g} 118 C{x1+82:g} 118 {x1+92:g} 40 {xa[0]-20:g} 40" fill="none" stroke="{C["gold"]}" stroke-width="1.6" marker-end="url(#ah7)"/>'
-        svg += f'<path d="M{x1+18:g} 118 C{x1+82:g} 118 {x1+92:g} 196 {xa[0]-20:g} 196" fill="none" stroke="{C["gold"]}" stroke-width="1.6" marker-end="url(#ah7)"/>'
+        svg += f'<path d="M{x1+18:g} 118 C{x1+82:g} 118 {x1+92:g} 40 {xa[0]-20:g} 40" fill="none" stroke="{C["gold"]}" stroke-width="1.6"{mk(kd > 0)}/>'
+        svg += f'<path d="M{x1+18:g} 118 C{x1+82:g} 118 {x1+92:g} 196 {xa[0]-20:g} 196" fill="none" stroke="{C["gold"]}" stroke-width="1.6"{mk(fd)}/>'
+        svg += jalons(196, xa, 1 if fd else 0, 2)
     elif not ds:                                              # une seule flèche : de la validation vers la ligne des souscriptions
-        svg += f'<path d="M{x1+20:g} 40 H{xa[0]-22:g}" fill="none" stroke="{C["gold"]}" stroke-width="1.6" marker-end="url(#ah7)"/>'
+        svg += f'<path d="M{x1+20:g} 40 H{xa[0]-22:g}" fill="none" stroke="{C["gold"]}" stroke-width="1.6"{mk(kd > 0)}/>'
+    if not ds:
+        svg += jalons(40, xa, kd, len(top))
     for x, y, n, col, t1, t2 in nodes:
         svg += f'<circle cx="{x}" cy="{y}" r="17" fill="{col}"/><text x="{x}" y="{y+5}" text-anchor="middle" fill="#2a251f" font-size="14" font-weight="700" font-family="Bodoni Moda">{n}</text>'
     svg += "</svg>"
