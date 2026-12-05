@@ -635,7 +635,7 @@ def docs_rows(d):
     fournis = set(d.get("docs_fournis", []))
     out = [(lib, "Reçu" if k in fournis else "À fournir") for lib, k in rows]
     if d.get("financement"):
-        out.append(("Mandat de recherche", "À signer"))
+        out.append(("Mandat de recherche", "Signé" if "mandat" in fournis else "À signer"))
     return out
 
 
@@ -1071,8 +1071,8 @@ def page7(d):
     an_rdv = d["date_rdv"].split()[-1]
     per_lead = f" À retenir&nbsp;: le PER est à mettre en place avant le 31&nbsp;décembre pour compter dès tes impôts {an_rdv}." if hp else ""
     lead_fin = ", tandis que la recherche de financement avance en parallèle" if hf and not d.get("etude_faite") else ""
-    stcol = {"À fournir": "var(--gold)", "À signer": "var(--blue)", "Reçu": "#86a08a"}
-    docs_html = "".join(f'<tr><td style="padding:3.5px 14px 3.5px 0;border-top:1px solid rgba(255,255,255,.08);font-size:10.5px">{a}</td><td style="padding:3.5px 0;border-top:1px solid rgba(255,255,255,.08);font-size:10px;font-weight:600;white-space:nowrap;color:{stcol[b]}">{"✓ " if b == "Reçu" else ""}{b}</td></tr>' for a, b in docs_rows(d))
+    stcol = {"À fournir": "var(--gold)", "À signer": "var(--blue)", "Reçu": "#86a08a", "Signé": "#86a08a"}
+    docs_html = "".join(f'<tr><td style="padding:3.5px 14px 3.5px 0;border-top:1px solid rgba(255,255,255,.08);font-size:10.5px">{a}</td><td style="padding:3.5px 0;border-top:1px solid rgba(255,255,255,.08);font-size:10px;font-weight:600;white-space:nowrap;color:{stcol[b]}">{"✓ " if b in ("Reçu", "Signé") else ""}{b}</td></tr>' for a, b in docs_rows(d))
     NOMS_ENV = {"scpi": "la SCPI en direct", "per": "le PER", "av": "l’assurance-vie"}
     sg7 = [k for k in tkeys if k in (d.get("signe") or [])] if not ds else []
     rest7 = [k for k in tkeys if k not in sg7]
