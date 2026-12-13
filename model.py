@@ -75,6 +75,11 @@ def prepare(c, version=None):
     ae = c["situation"].get("av_existante")
     d["av_exist"] = ({"detail": ae["detail"], "total": sum(p["montant"] for p in ae["detail"])} if ae else None)
     d["av_cache"] = bool(ae) and (c["av"]["initial"] + c["av"]["mensuel"]) == 0
+    # plusieurs contrats d'assurance-vie nouveaux (av.contrats : 2 ou 3, ex. moyen terme et long terme) : affichage seulement, les calculs
+    # restent ceux d'une seule assurance-vie (même hypothèse de rendement, projection linéaire : la somme des contrats = av.initial / av.mensuel)
+    ct = c["av"].get("contrats")
+    d["av_contrats"] = ([{"nom": k["nom"].strip(), "initial": k["initial"], "mensuel": k["mensuel"],
+                          "role": k.get("role") or "rentabiliser"} for k in ct] if ct else None)
     d["has_sd"] = (c["scpi"]["initial"] + c["scpi"]["mensuel"]) > 0         # SCPI en direct (sinon : aucune mention de la SCPI en direct)
     # page « relais » (financement retenu seulement) : à partir de quand les loyers couvrent la mensualité du financement.
     # Affichée par défaut dès qu'un financement est retenu (décision du 03/12/2026) ; page_relais: false la retire explicitement

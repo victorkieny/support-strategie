@@ -221,7 +221,8 @@ def page2(d):
         av_sub = "reste disponible<br>" + " · ".join(f"{p['libelle']}&nbsp;{eur(p['montant'])}" for p in ae["detail"])
         items = [(C["gold"], "Capitalisante", "Assurance-vie", eur(d["av"]["initial"] + ae["total"]), av_sub)]
     else:
-        items = [(C["gold"], "Capitalisante", "Assurance-vie", eur(d["av"]["initial"]), "reste disponible")]
+        av_sub = "reste disponible" + ("<br>" + " · ".join(k["nom"] for k in d["av_contrats"]) if d.get("av_contrats") else "")   # plusieurs contrats : leurs noms sous l'enveloppe
+        items = [(C["gold"], "Capitalisante", "Assurance-vie", eur(d["av"]["initial"]), av_sub)]
     if hsd:
         items.append((C["sage"], "Distribuante", "SCPI en direct", eur(d["scpi"]["initial"]), "verse des loyers"))
     if hp:
@@ -302,11 +303,14 @@ def page3(d):
     hf = bool(f)
     md = bool(d.get("mensuel_texte"))        # versements mensuels encore à définir (champ client) : pas de « + 0 €/mois », « à définir » dans le tableau
     _mois = lambda m: "" if (md and not m) else f" + {num(m)}\u00a0€/mois"
-    cards = [
-        (C["gold"], "Capitalisante", "Assurance-vie",
-         (f"{eur(d['av_exist']['total'])} déjà constitués" if d.get("av_cache") else f"{eur(d['av_exist']['total'] + d['av']['initial'])}{_mois(d['av']['mensuel'])}") if d.get("av_exist") else f"{eur(d['av']['initial'])}{_mois(d['av']['mensuel'])}",
-         ROLES_AV[d["av"].get("role", "rentabiliser")],
-         "Unités de compte : le capital n’est pas garanti."),
+    av_cards = [(C["gold"], "Capitalisante", "Assurance-vie",
+                 (f"{eur(d['av_exist']['total'])} déjà constitués" if d.get("av_cache") else f"{eur(d['av_exist']['total'] + d['av']['initial'])}{_mois(d['av']['mensuel'])}") if d.get("av_exist") else f"{eur(d['av']['initial'])}{_mois(d['av']['mensuel'])}",
+                 ROLES_AV[d["av"].get("role", "rentabiliser")],
+                 "Unités de compte : le capital n’est pas garanti.")]
+    if d.get("av_contrats"):      # une carte par contrat : son nom dans la pastille, son montant, son rôle
+        av_cards = [(C["gold"], k["nom"][0].upper() + k["nom"][1:], "Assurance-vie", f"{eur(k['initial'])}{_mois(k['mensuel'])}", ROLES_AV[k["role"]],
+                     "Unités de compte : le capital n’est pas garanti.") for k in d["av_contrats"]]
+    cards = av_cards + [
         (C["sage"], "Distribuante", "SCPI en direct", f"{eur(d['scpi']['initial'])}{_mois(d['scpi']['mensuel'])}",
          ("Maximiser ton futur complément de revenus passifs en réinvestissant les loyers perçus chaque mois." if d["reinv"] else "Créer un complément de revenus passifs, grâce aux loyers perçus chaque mois."),
          "Loyers non garantis ; placement long terme, peu liquide."),
@@ -332,8 +336,11 @@ def page3(d):
 </div>"""
     # camembert : versement initial, mêmes montants que la colonne « Au départ » du tableau (apport du financement inclus)
     av0 = d["av"]["initial"] + (d["av_exist"]["total"] if d.get("av_exist") else 0)   # AV déjà constituée : photo de départ, comptée comme versement initial
-    parts = [(av0, C["gold"], "Assurance-vie"), (d["scpi"]["initial"], C["sage"], "SCPI en direct"),
-             (d["per"]["initial"], C["blue"], "PER")]
+    AV_TEINTES = [C["gold"], C["tan"], "#8c7a55"]      # un contrat par teinte (assurance-vie à plusieurs contrats)
+    av_parts = ([(k["initial"], AV_TEINTES[i], f"Assurance-vie, {k['nom']}") for i, k in enumerate(d["av_contrats"])]
+                if d.get("av_contrats") else [(av0, C["gold"], "Assurance-vie")])
+    parts = av_parts + [(d["scpi"]["initial"], C["sage"], "SCPI en direct"),
+                        (d["per"]["initial"], C["blue"], "PER")]
     if hf:
         parts.append((f["apport"], C["lev"], "SCPI en financement"))
     parts = [p for p in parts if p[0] > 0]
@@ -341,9 +348,10 @@ def page3(d):
     pie = f'<svg width="230" height="230" viewBox="0 0 260 260">{donut([(v, c) for v, c, _ in parts], 130, 130, 120, 70, tot)}' \
           f'<text x="130" y="139" text-anchor="middle" fill="{C["text"]}" font-size="25" font-family="Bodoni Moda">{num(tot)}\u00a0€</text></svg>'
     leg = "".join(f'<div style="display:flex;align-items:center;gap:8px;margin-top:7px"><span class="dc" style="background:{c};margin:0"></span><span style="font-size:11px;flex:1">{n}</span><span style="font-size:11px;color:var(--muted)">{eur(v)}</span></div>' for v, c, n in parts)
-    rows = [("Assurance-vie", C["gold"], av0, d["av"]["mensuel"]),
-            ("SCPI en direct", C["sage"], d["scpi"]["initial"], d["scpi"]["mensuel"]),
-            ("PER", C["blue"], d["per"]["initial"], d["per"]["mensuel"])]
+    av_rows = ([(f"Assurance-vie, {k['nom']}", AV_TEINTES[i], k["initial"], k["mensuel"]) for i, k in enumerate(d["av_contrats"])]
+               if d.get("av_contrats") else [("Assurance-vie", C["gold"], av0, d["av"]["mensuel"])])
+    rows = av_rows + [("SCPI en direct", C["sage"], d["scpi"]["initial"], d["scpi"]["mensuel"]),
+                      ("PER", C["blue"], d["per"]["initial"], d["per"]["mensuel"])]
     if hf:
         rows.append(("SCPI en financement", C["lev"], f["apport"], f["effort"]))
     if av0 == 0 and d["av"]["mensuel"] == 0:
@@ -1019,7 +1027,7 @@ def page7(d):
     if hp:
         top.append((C["blue"], "PER", f"{eur(d['per']['initial'])}<br>+ {num(d['per']['mensuel'])}\u00a0€/mois<br><b style='color:{C['blue']}'>avant le 31/12</b>"))
     if av_on:
-        top.append((C["gold"], "Assurance-vie", f"{eur(d['av']['initial'])}<br>+ {num(d['av']['mensuel'])}\u00a0€/mois"))
+        top.append((C["gold"], "Assurance-vie", f"{eur(d['av']['initial'])}<br>+ {num(d['av']['mensuel'])}\u00a0€/mois" + (f"<br>{len(d['av_contrats'])} contrats" if d.get("av_contrats") else "")))
     tkeys = (["scpi"] if d["has_sd"] else []) + (["per"] if hp else []) + (["av"] if av_on else [])
     if ds:    # souscriptions déjà faites : mention « Signé » sous chaque enveloppe
         top = [(c_, t1_, t2_.replace("<br>+ 0\u00a0€/mois", "") + f"<br><b style='color:#86a08a'>✓ Signé</b>") for c_, t1_, t2_ in top]

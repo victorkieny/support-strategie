@@ -85,6 +85,26 @@ def valider(c):
                 E.append(f"versement initial retenu ({ini} €) supérieur au montant indiqué par le client à l'audit (declare.initial = {dc['initial']} €) : le document ne peut pas afficher « jusqu'à » un plafond dépassé ; où est l'écart ?")
     if c["av"].get("role") is not None and c["av"]["role"] not in ROLES_AV:
         E.append(f"av.role : {' ou '.join(ROLES_AV)}, ou champ absent (texte historique « rentabiliser »)")
+    ct = c["av"].get("contrats")
+    if ct is not None:
+        # plusieurs contrats d'assurance-vie nouveaux (affichage : pages 2, 3 et « mise en place ») ; les calculs restent ceux d'une seule AV
+        nombre = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0
+        if not (isinstance(ct, list) and 2 <= len(ct) <= 3 and all(isinstance(k, dict) and set(k) <= {"nom", "initial", "mensuel", "role"}
+                and isinstance(k.get("nom"), str) and 3 <= len(k["nom"].strip()) <= 24 and nombre(k.get("initial")) and nombre(k.get("mensuel"))
+                and k["initial"] + k["mensuel"] > 0 for k in ct)):
+            E.append("av.contrats : liste de 2 ou 3 contrats {nom (3 à 24 caractères), initial, mensuel (€, > 0 au total), role facultatif}, ou champ absent")
+        else:
+            if sum(k["initial"] for k in ct) != c["av"]["initial"] or sum(k["mensuel"] for k in ct) != c["av"]["mensuel"]:
+                E.append(f"av.contrats : somme des contrats ({sum(k['initial'] for k in ct)} € + {sum(k['mensuel'] for k in ct)} €/mois) ≠ av.initial / av.mensuel ({c['av']['initial']} € + {c['av']['mensuel']} €/mois)")
+            if len({k["nom"].strip().lower() for k in ct}) != len(ct):
+                E.append("av.contrats : noms de contrats distincts requis")
+            for k in ct:
+                if k.get("role") is not None and k["role"] not in ROLES_AV:
+                    E.append(f"av.contrats[{k['nom']}].role : {' ou '.join(ROLES_AV)}, ou champ absent (texte historique « rentabiliser »)")
+            if c["av"].get("role") is not None:
+                E.append("av.role est sans objet avec av.contrats : le rôle se donne par contrat (av.contrats[].role)")
+            if c["situation"].get("av_existante"):
+                E.append("av.contrats et situation.av_existante : combinaison non prise en charge par le générateur")
     if c.get("page_relais") is not None and not isinstance(c["page_relais"], bool):
         E.append("page_relais : true ou false (page « Quand tes loyers prennent le relais », optionnelle)")
     if c.get("page_relais") is True and not fi["retenu"]:
