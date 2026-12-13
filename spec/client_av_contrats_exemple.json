@@ -73,7 +73,8 @@
  "scpi": {
   "initial": 12000,
   "mensuel": 100,
-  "reinvestir_loyers": false
+  "reinvestir_loyers": false,
+  "diversification_europe": true
  },
  "per": {
   "initial": 3000,

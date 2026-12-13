@@ -85,6 +85,8 @@ def valider(c):
                 E.append(f"versement initial retenu ({ini} €) supérieur au montant indiqué par le client à l'audit (declare.initial = {dc['initial']} €) : le document ne peut pas afficher « jusqu'à » un plafond dépassé ; où est l'écart ?")
     if c["av"].get("role") is not None and c["av"]["role"] not in ROLES_AV:
         E.append(f"av.role : {' ou '.join(ROLES_AV)}, ou champ absent (texte historique « rentabiliser »)")
+    if c["scpi"].get("diversification_europe") is not None and not isinstance(c["scpi"]["diversification_europe"], bool):
+        E.append("scpi.diversification_europe : booléen (true : ajoute en page 3 la ligne sur la diversification dans plusieurs pays d'Europe), ou champ absent")
     ct = c["av"].get("contrats")
     if ct is not None:
         # plusieurs contrats d'assurance-vie nouveaux (affichage : pages 2, 3 et « mise en place ») ; les calculs restent ceux d'une seule AV

@@ -11,6 +11,7 @@ sys.path.insert(0, RACINE)
 import engine
 
 SPEC = os.path.join(RACINE, "spec", "client_av_contrats_exemple.json")
+EUROPE = "Diversifier ton patrimoine immobilier en investissant dans différents pays d’Europe."
 RENTA = "Rentabiliser ton capital, tout en le gardant disponible."
 DIVERS = "Diversifier ton patrimoine financier, à travers des moteurs de performance décorrélés les uns des autres."
 ko = {}
@@ -44,6 +45,12 @@ with tempfile.TemporaryDirectory() as tmp:
         for attendu in (RENTA, DIVERS, "Moyen terme", "Long terme", "Assurance-vie, moyen terme", "Assurance-vie, long terme"):
             if compact(attendu) not in compact(p3):
                 ko[f"page 3 : {attendu}"] = "texte attendu absent de la page 3"
+        compact2 = lambda t: re.sub(r"\s+", "", t).lower()
+        for attendu in ("contrat moyen terme", "contrat long terme"):    # page 2 : un nœud par contrat
+            if compact2(attendu) not in compact2(p[1]):
+                ko[f"page 2 : {attendu}"] = "un nœud par contrat attendu en page 2"
+        if compact2(EUROPE) not in compact2(p3):
+            ko["ligne Europe"] = "ligne de diversification en Europe absente de la carte SCPI (scpi.diversification_europe = true)"
         if "2 contrats" not in " ".join(p):
             ko["mise en place"] = "« 2 contrats » absent de la page de mise en place"
         # 2. projection identique à une seule assurance-vie de même total
@@ -58,7 +65,7 @@ with tempfile.TemporaryDirectory() as tmp:
             for i in (3, 4):   # pages 4 et 5 : effort réel, projection
                 if i < len(p) and i < len(q) and chiffres(p[i]) != chiffres(q[i]):
                     ko[f"page {i + 1} chiffres"] = "les chiffres de projection diffèrent d'une assurance-vie unique de même total"
-            if "Assurance-vie, moyen terme" in q[2]:
+            if "Assurance-vie, moyen terme" in q[2] or "contrat moyen terme" in q[1]:
                 ko["rétro-compatibilité"] = "le rendu sans av.contrats montre des contrats"
     # 3. refus
     def refus(nom, modif, mot):
@@ -67,6 +74,16 @@ with tempfile.TemporaryDirectory() as tmp:
         r, _ = generer(c, s)
         if r.returncode == 0 or mot not in r.stdout:
             ko[f"refus {nom}"] = f"refus attendu avec « {mot} »"
+    # sans le champ ou à false : la ligne n'apparaît pas
+    for nom, modif in (("europe absent", lambda c: c["scpi"].pop("diversification_europe")), ("europe false", lambda c: c["scpi"].update(diversification_europe=False))):
+        c = json.loads(json.dumps(base)); modif(c)
+        s2 = os.path.join(tmp, nom.replace(" ", "_")); os.makedirs(s2)
+        r2, pdf2 = generer(c, s2)
+        if r2.returncode != 0 or not pdf2:
+            ko[f"gen {nom}"] = (r2.stdout + r2.stderr)[-400:]
+        elif re.sub(r"\s+", "", EUROPE).lower() in re.sub(r"\s+", "", pages(pdf2)[2]).lower():
+            ko[nom] = "la ligne Europe ne doit pas apparaître sans scpi.diversification_europe = true"
+    refus("europe non booléen", lambda c: c["scpi"].update(diversification_europe="oui"), "scpi.diversification_europe")
     refus("somme", lambda c: c["av"].update(initial=11000), "somme des contrats")
     refus("un seul", lambda c: c["av"].update(contrats=c["av"]["contrats"][:1]), "av.contrats")
     refus("noms", lambda c: [k.update(nom="même") for k in c["av"]["contrats"]], "noms de contrats")

@@ -221,8 +221,10 @@ def page2(d):
         av_sub = "reste disponible<br>" + " · ".join(f"{p['libelle']}&nbsp;{eur(p['montant'])}" for p in ae["detail"])
         items = [(C["gold"], "Capitalisante", "Assurance-vie", eur(d["av"]["initial"] + ae["total"]), av_sub)]
     else:
-        av_sub = "reste disponible" + ("<br>" + " · ".join(k["nom"] for k in d["av_contrats"]) if d.get("av_contrats") else "")   # plusieurs contrats : leurs noms sous l'enveloppe
-        items = [(C["gold"], "Capitalisante", "Assurance-vie", eur(d["av"]["initial"]), av_sub)]
+        if d.get("av_contrats"):      # plusieurs contrats : un nœud et une flèche par contrat
+            items = [(C["gold"], "Capitalisante", "Assurance-vie", eur(k["initial"]), f"reste disponible<br>contrat {k['nom']}") for k in d["av_contrats"]]
+        else:
+            items = [(C["gold"], "Capitalisante", "Assurance-vie", eur(d["av"]["initial"]), "reste disponible")]
     if hsd:
         items.append((C["sage"], "Distribuante", "SCPI en direct", eur(d["scpi"]["initial"]), "verse des loyers"))
     if hp:
@@ -234,7 +236,8 @@ def page2(d):
     gap = (W - n_env * bw) / (n_env - 1) if n_env > 1 else 0
     xs = [i * (bw + gap) for i in range(n_env)] if n_env > 1 else [(W - bw) / 2]
     # titre : accord selon le nombre de fondations (2 premières enveloppes) et de leviers (les suivantes) actifs
-    nf, nl = 1 + int(hsd), n_env - 1 - int(hsd)
+    n_av = len(d["av_contrats"]) if (d.get("av_contrats") and not ae) else 1      # nœuds d'assurance-vie : plusieurs contrats = plusieurs fondations
+    nf, nl = n_av + int(hsd), n_env - n_av - int(hsd)
     parts_t = ["une épargne de précaution"]
     if nf: parts_t.append("des fondations" if nf > 1 else "une fondation")
     if nl: parts_t.append("des leviers" if nl > 1 else "un levier")
@@ -312,7 +315,8 @@ def page3(d):
                      "Unités de compte : le capital n’est pas garanti.") for k in d["av_contrats"]]
     cards = av_cards + [
         (C["sage"], "Distribuante", "SCPI en direct", f"{eur(d['scpi']['initial'])}{_mois(d['scpi']['mensuel'])}",
-         ("Maximiser ton futur complément de revenus passifs en réinvestissant les loyers perçus chaque mois." if d["reinv"] else "Créer un complément de revenus passifs, grâce aux loyers perçus chaque mois."),
+         ("Maximiser ton futur complément de revenus passifs en réinvestissant les loyers perçus chaque mois." if d["reinv"] else "Créer un complément de revenus passifs, grâce aux loyers perçus chaque mois.")
+         + ("<br>Diversifier ton patrimoine immobilier en investissant dans différents pays d’Europe." if d["scpi"].get("diversification_europe") else ""),
          "Loyers non garantis ; placement long terme, peu liquide."),
         (C["blue"], "Économie d’impôt", "PER", f"{eur(d['per']['initial'])}{_mois(d['per']['mensuel'])}",
          f"Transformer ton impôt sur le revenu en un avantage&nbsp;: profiter d’une rentabilité instantanée de {tmi} %.",
