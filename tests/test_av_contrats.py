@@ -51,8 +51,12 @@ with tempfile.TemporaryDirectory() as tmp:
                 ko[f"page 2 : {attendu}"] = "un nœud par contrat attendu en page 2"
         if compact2(EUROPE) not in compact2(p3):
             ko["ligne Europe"] = "ligne de diversification en Europe absente de la carte SCPI (scpi.diversification_europe = true)"
-        if "2 contrats" not in " ".join(p):
-            ko["mise en place"] = "« 2 contrats » absent de la page de mise en place"
+        mep = compact2(" ".join(p[5:]))      # page « mise en place » : chemin scindé, une étape par contrat, aucune mention « 2 contrats »
+        for attendu in ("Assurance-vie horizon moyen terme", "Assurance-vie horizon long terme"):
+            if compact2(attendu) not in mep:
+                ko[f"mise en place : {attendu}"] = "une étape par contrat attendue en page « mise en place »"
+        if "2contrats" in mep:
+            ko["mise en place"] = "la mention « 2 contrats » ne doit plus apparaître"
         # 2. projection identique à une seule assurance-vie de même total
         un = json.loads(json.dumps(base)); un["av"].pop("contrats")
         sous1 = os.path.join(tmp, "un"); os.makedirs(sous1)
@@ -84,6 +88,7 @@ with tempfile.TemporaryDirectory() as tmp:
         elif re.sub(r"\s+", "", EUROPE).lower() in re.sub(r"\s+", "", pages(pdf2)[2]).lower():
             ko[nom] = "la ligne Europe ne doit pas apparaître sans scpi.diversification_europe = true"
     refus("europe non booléen", lambda c: c["scpi"].update(diversification_europe="oui"), "scpi.diversification_europe")
+    refus("mise en place signée", lambda c: c.setdefault("mise_en_place", {}).update(signe=["scpi"]), "av.contrats avec")
     refus("somme", lambda c: c["av"].update(initial=11000), "somme des contrats")
     refus("un seul", lambda c: c["av"].update(contrats=c["av"]["contrats"][:1]), "av.contrats")
     refus("noms", lambda c: [k.update(nom="même") for k in c["av"]["contrats"]], "noms de contrats")

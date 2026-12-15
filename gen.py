@@ -107,6 +107,9 @@ def valider(c):
                 E.append("av.role est sans objet avec av.contrats : le rôle se donne par contrat (av.contrats[].role)")
             if c["situation"].get("av_existante"):
                 E.append("av.contrats et situation.av_existante : combinaison non prise en charge par le générateur")
+            mp = c.get("mise_en_place") or {}
+            if (c.get("financement") or {}).get("retenu") or mp.get("deja_souscrit") or mp.get("signe"):
+                E.append("av.contrats avec un financement retenu, mise_en_place.deja_souscrit ou mise_en_place.signe : combinaison non prise en charge (page « mise en place » : une étape par contrat, chemin scindé)")
     if c.get("page_relais") is not None and not isinstance(c["page_relais"], bool):
         E.append("page_relais : true ou false (page « Quand tes loyers prennent le relais », optionnelle)")
     if c.get("page_relais") is True and not fi["retenu"]:
