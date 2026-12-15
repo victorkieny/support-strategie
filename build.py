@@ -311,7 +311,7 @@ def page3(d):
                  ROLES_AV[d["av"].get("role", "rentabiliser")],
                  "Unités de compte : le capital n’est pas garanti.")]
     if d.get("av_contrats"):      # une carte par contrat : son nom dans la pastille, son montant, son rôle
-        av_cards = [(C["gold"], k["nom"][0].upper() + k["nom"][1:], "Assurance-vie", f"{eur(k['initial'])}{_mois(k['mensuel'])}", ROLES_AV[k["role"]],
+        av_cards = [(C["gold"], "Capitalisante", f"Assurance-vie {k['nom']}", f"{eur(k['initial'])}{_mois(k['mensuel'])}", ROLES_AV[k["role"]],
                      "Unités de compte : le capital n’est pas garanti.") for k in d["av_contrats"]]
     cards = av_cards + [
         (C["sage"], "Distribuante", "SCPI en direct", f"{eur(d['scpi']['initial'])}{_mois(d['scpi']['mensuel'])}",
@@ -335,13 +335,13 @@ def page3(d):
         span = ";grid-column:1/-1" if (len(cards) % 2 == 1 and i_c == len(cards) - 1) else ""
         html += f"""<div class="card top" style="--c:{col};padding:16px 20px 13px;display:flex;flex-direction:column{span}">
 <div style="display:flex;justify-content:space-between;align-items:center"><span class="pill">{tag}</span><span style="font-family:'Bodoni Moda',serif;font-size:13px;color:{col}">{key}</span></div>
-<div style="font-family:'Bodoni Moda',serif;font-size:25px;margin:10px 0 6px">{name}</div>
+<div style="font-family:'Bodoni Moda',serif;font-size:{22 if len(name) > 21 else 25}px;margin:10px 0 6px;white-space:nowrap">{name}</div>
 <p style="font-size:11.5px;line-height:1.55;color:var(--text);min-height:36px">{role}</p>
 </div>"""
     # camembert : versement initial, mêmes montants que la colonne « Au départ » du tableau (apport du financement inclus)
     av0 = d["av"]["initial"] + (d["av_exist"]["total"] if d.get("av_exist") else 0)   # AV déjà constituée : photo de départ, comptée comme versement initial
     AV_TEINTES = [C["gold"], C["tan"], "#8c7a55"]      # un contrat par teinte (assurance-vie à plusieurs contrats)
-    av_parts = ([(k["initial"], AV_TEINTES[i], f"Assurance-vie, {k['nom']}") for i, k in enumerate(d["av_contrats"])]
+    av_parts = ([(k["initial"], AV_TEINTES[i], f"Assurance-vie {k['nom']}") for i, k in enumerate(d["av_contrats"])]
                 if d.get("av_contrats") else [(av0, C["gold"], "Assurance-vie")])
     parts = av_parts + [(d["scpi"]["initial"], C["sage"], "SCPI en direct"),
                         (d["per"]["initial"], C["blue"], "PER")]
@@ -352,7 +352,7 @@ def page3(d):
     pie = f'<svg width="230" height="230" viewBox="0 0 260 260">{donut([(v, c) for v, c, _ in parts], 130, 130, 120, 70, tot)}' \
           f'<text x="130" y="139" text-anchor="middle" fill="{C["text"]}" font-size="25" font-family="Bodoni Moda">{num(tot)}\u00a0€</text></svg>'
     leg = "".join(f'<div style="display:flex;align-items:center;gap:8px;margin-top:7px"><span class="dc" style="background:{c};margin:0"></span><span style="font-size:11px;flex:1">{n}</span><span style="font-size:11px;color:var(--muted)">{eur(v)}</span></div>' for v, c, n in parts)
-    av_rows = ([(f"Assurance-vie, {k['nom']}", AV_TEINTES[i], k["initial"], k["mensuel"]) for i, k in enumerate(d["av_contrats"])]
+    av_rows = ([(f"Assurance-vie {k['nom']}", AV_TEINTES[i], k["initial"], k["mensuel"]) for i, k in enumerate(d["av_contrats"])]
                if d.get("av_contrats") else [("Assurance-vie", C["gold"], av0, d["av"]["mensuel"])])
     rows = av_rows + [("SCPI en direct", C["sage"], d["scpi"]["initial"], d["scpi"]["mensuel"]),
                       ("PER", C["blue"], d["per"]["initial"], d["per"]["mensuel"])]
@@ -1044,7 +1044,7 @@ def page7(d):
         nodes.append((xa[i_t], ys if split else 40, 2 + i_t, col_t, t1_t, t2_t))
     if split:    # deux étapes de même rang, l'une au-dessus de l'autre : un contrat chacune
         for (y_c, k_c) in zip((40, 196), d["av_contrats"]):
-            nodes.append((xa[n_top], y_c, 2 + n_top, C["gold"], f"Assurance-vie horizon {k_c['nom']}", f"{eur(k_c['initial'])}<br>+ {num(k_c['mensuel'])}\u00a0€/mois"))
+            nodes.append((xa[n_top], y_c, 2 + n_top, C["gold"], f"Assurance-vie<br>{k_c['nom']}", f"{eur(k_c['initial'])}<br>+ {num(k_c['mensuel'])}\u00a0€/mois"))
     if ds:    # étape finale : mise en place des versements mensuels
         nodes.append((xa[n_top], 40, 2 + n_top, C["tan"], "Versements mensuels", f"{ds.get('montant', 'montants à définir')}<br><b style='color:{C['tan']}'>{ds.get('date', '')}</b>"))
     if hf:

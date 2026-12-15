@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory() as tmp:
         p = pages(pdf)
         p3 = p[2]
         compact = lambda t: re.sub(r"\s+", "", t).lower()   # pastilles en capitales espacées : comparaison sans espaces ni casse
-        for attendu in (RENTA, DIVERS, "Moyen terme", "Long terme", "Assurance-vie, moyen terme", "Assurance-vie, long terme"):
+        for attendu in (RENTA, DIVERS, "Assurance-vie moyen terme", "Assurance-vie long terme"):
             if compact(attendu) not in compact(p3):
                 ko[f"page 3 : {attendu}"] = "texte attendu absent de la page 3"
         compact2 = lambda t: re.sub(r"\s+", "", t).lower()
@@ -52,10 +52,10 @@ with tempfile.TemporaryDirectory() as tmp:
         if compact2(EUROPE) not in compact2(p3):
             ko["ligne Europe"] = "ligne de diversification en Europe absente de la carte SCPI (scpi.diversification_europe = true)"
         mep = compact2(" ".join(p[5:]))      # page « mise en place » : chemin scindé, une étape par contrat, aucune mention « 2 contrats »
-        for attendu in ("Assurance-vie horizon moyen terme", "Assurance-vie horizon long terme"):
+        for attendu in ("Assurance-vie moyen terme", "Assurance-vie long terme"):
             if compact2(attendu) not in mep:
                 ko[f"mise en place : {attendu}"] = "une étape par contrat attendue en page « mise en place »"
-        if "2contrats" in mep:
+        if "horizon" in mep or "2contrats" in mep:
             ko["mise en place"] = "la mention « 2 contrats » ne doit plus apparaître"
         # 2. projection identique à une seule assurance-vie de même total
         un = json.loads(json.dumps(base)); un["av"].pop("contrats")
@@ -69,7 +69,7 @@ with tempfile.TemporaryDirectory() as tmp:
             for i in (3, 4):   # pages 4 et 5 : effort réel, projection
                 if i < len(p) and i < len(q) and chiffres(p[i]) != chiffres(q[i]):
                     ko[f"page {i + 1} chiffres"] = "les chiffres de projection diffèrent d'une assurance-vie unique de même total"
-            if "Assurance-vie, moyen terme" in q[2] or "contrat moyen terme" in q[1]:
+            if "Assurance-vie moyen terme" in q[2] or "contrat moyen terme" in q[1]:
                 ko["rétro-compatibilité"] = "le rendu sans av.contrats montre des contrats"
     # 3. refus
     def refus(nom, modif, mot):
