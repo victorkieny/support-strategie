@@ -548,12 +548,18 @@ def waterfall(v, hp=True):
     return f'<svg width="{W+16}" height="{base+50-34}" viewBox="-16 34 {W+16} {base+50-34}" style="margin-left:{(698-W)//2-16}px;overflow:visible">{out}</svg>'
 
 
+def per_quand(d):
+    """Libellé du moment du versement initial du PER : « avant le 31/12 » par défaut, « en AAAA » avec per.annee_versement."""
+    a = d["per"].get("annee_versement")
+    return f"en {int(a)}" if a else "avant le 31/12"
+
+
 def page4(d):
     v = vases(d)
     per_i, per_m, tmi = d["per"]["initial"], d["per"]["mensuel"], d["leviers"].get("tmi", 0)
     te = d["per"]["taux_eco"]
     rows = f"""
-<tr><td>Versement initial (avant le 31/12)</td><td>{eur(per_i)}</td><td>{eur(per_i*te)}</td></tr>
+<tr><td>Versement initial ({per_quand(d)})</td><td>{eur(per_i)}</td><td>{eur(per_i*te)}</td></tr>
 <tr><td style="white-space:nowrap">Versements mensuels (12&nbsp;×&nbsp;{num(per_m)}&nbsp;€)</td><td>{eur(12*per_m)}</td><td>{eur(12*per_m*te)}</td></tr>
 <tr class="tot"><td>Total 1<sup>re</sup> année</td><td>{eur(per_i+12*per_m)}</td><td>{eur((per_i+12*per_m)*te)}</td></tr>"""
     hp = d.get("has_per", True)
@@ -1031,7 +1037,7 @@ def page7(d):
     nodes.append((x1, ys, 1, C["text"], "Validation", "de la stratégie<br>et des montants"))
     top = [(C["sage"], "SCPI en direct", f"{eur(d['scpi']['initial'])}<br>+ {num(d['scpi']['mensuel'])}\u00a0€/mois")] if d["has_sd"] else []
     if hp:
-        top.append((C["blue"], "PER", f"{eur(d['per']['initial'])}<br>+ {num(d['per']['mensuel'])}\u00a0€/mois<br><b style='color:{C['blue']}'>avant le 31/12</b>"))
+        top.append((C["blue"], "PER", f"{eur(d['per']['initial'])}<br>+ {num(d['per']['mensuel'])}\u00a0€/mois<br><b style='color:{C['blue']}'>{per_quand(d)}</b>"))
     if av_on and not split:
         top.append((C["gold"], "Assurance-vie", f"{eur(d['av']['initial'])}<br>+ {num(d['av']['mensuel'])}\u00a0€/mois"))
     tkeys = (["scpi"] if d["has_sd"] else []) + (["per"] if hp else []) + (["av"] if av_on else [])
@@ -1098,7 +1104,11 @@ def page7(d):
         frise += f'<div style="position:absolute;left:{x-72}px;top:{top}px;width:144px;text-align:center"><div style="font-size:12px;font-weight:600">{t1}</div><div style="font-size:9.5px;color:var(--muted);line-height:1.45;margin-top:3px">{t2}</div></div>'
     frise += "</div>"
     an_rdv = d["date_rdv"].split()[-1]
-    per_lead = f" À retenir&nbsp;: le PER est à mettre en place avant le 31&nbsp;décembre pour compter dès tes impôts {an_rdv}." if hp else ""
+    if hp and d["per"].get("annee_versement"):      # PER versé une année donnée (TEXTE VALIDÉ par Victor le 17/12/2026)
+        av_per = int(d["per"]["annee_versement"])
+        per_lead = f" À retenir&nbsp;: le PER est à mettre en place en {av_per} pour compter dans tes impôts {av_per + 1} (revenus {av_per})."
+    else:
+        per_lead = f" À retenir&nbsp;: le PER est à mettre en place avant le 31&nbsp;décembre pour compter dès tes impôts {an_rdv}." if hp else ""
     lead_fin = ", tandis que la recherche de financement avance en parallèle" if hf and not d.get("etude_faite") else ""
     stcol = {"À fournir": "var(--gold)", "À signer": "var(--blue)", "Reçu": "#86a08a", "Signé": "#86a08a"}
     docs_html = "".join(f'<tr><td style="padding:3.5px 14px 3.5px 0;border-top:1px solid rgba(255,255,255,.08);font-size:10.5px">{a}</td><td style="padding:3.5px 0;border-top:1px solid rgba(255,255,255,.08);font-size:10px;font-weight:600;white-space:nowrap;color:{stcol[b]}">{"✓ " if b in ("Reçu", "Signé") else ""}{b}</td></tr>' for a, b in docs_rows(d))

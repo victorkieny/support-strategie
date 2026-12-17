@@ -185,6 +185,21 @@ def valider(c):
                 ok = False
             if not ok:
                 E.append(f"leviers.annee_impot = {L['annee_impot']!r} : année de paiement de l'impôt attendue (ex. 2027)")
+    if "annee_versement" in c["per"]:
+        av_ = c["per"]["annee_versement"]
+        try:
+            ok = not isinstance(av_, bool) and int(av_) == av_ and 2000 <= int(av_) <= 2100
+        except (TypeError, ValueError):
+            ok = False
+        if not has_per:
+            E.append("per.annee_versement sans PER (initial et mensuel à 0)")
+        elif not ok:
+            E.append(f"per.annee_versement = {av_!r} : année du versement du PER attendue (ex. 2027)")
+        else:
+            if int(av_) < int(str(c["rdv"]["date"])[:4]):
+                E.append(f"per.annee_versement = {av_} antérieure à l'année du rendez-vous ({str(c['rdv']['date'])[:4]})")
+            if "annee_impot" in L and int(L["annee_impot"]) != int(av_) + 1:
+                W.append(f"per.annee_versement = {av_} mais leviers.annee_impot = {L['annee_impot']} (attendu {int(av_) + 1} : l'impôt réduit est celui des revenus {av_}, payé en {int(av_) + 1})")
     hyp = c.get("hypotheses", {})
     if not isinstance(hyp, dict):
         E.append("hypotheses : objet attendu (ou champ absent : ne jamais le renseigner)")
