@@ -908,7 +908,7 @@ def relais_chart(R):
     t = lambda x, y, s, col=C["text"], sz=11, w=600, a="middle": f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="{a}" fill="{col}" font-size="{sz}" font-weight="{w}" font-family="Inter">{s}</text>'
     out = f'<line x1="{X0}" y1="{Y0}" x2="{X1}" y2="{Y0}" stroke="{C["line"]}"/>'
     hsd = any(r["dir"] > 0.0001 for r in rows)
-    leg = [(C["lev"], "Loyers de la SCPI en financement")] + ([(C["sage"], "Loyers de la SCPI en direct")] if hsd else []) + [(C["tan"], "Effort restant"), ("mens", "Mensualité du financement")]
+    leg = [(C["lev"], "Loyers de la SCPI en financement")] + ([(C["sage"], "Loyers de la SCPI en direct")] if hsd else []) + [(C["tan"], "Effort restant (€/mois)"), ("mens", "Mensualité du financement")]
     x, ly = X0, 4
     for col, lab in leg:
         larg = 16 + len(lab) * 6.1
@@ -930,10 +930,11 @@ def relais_chart(R):
         if r["total"] < mens:
             out += f'<rect x="{xa:.1f}" y="{ym:.1f}" width="{xb - xa + .4:.1f}" height="{Y(r["total"]) - ym:.1f}" fill="{C["tan"]}" fill-opacity=".38"/>'
     out += f'<line x1="{X0}" y1="{ym:.1f}" x2="{X1}" y2="{ym:.1f}" stroke="{C["text"]}" stroke-width="1.6" stroke-dasharray="5 3"/>'
-    out += t(X1, ym - 7, f"Mensualité {eur(round(mens))}", C["text"], 11, 700, "end")
-    r1, rD = rows[0], rows[-1]
-    if r1["effort"] > 0:
-        out += t(X0 + 4, ym - 8, f"Effort {eur(round(r1['effort']))}", C["tan"], 10.5, 700, "start")
+    efforts = [r for r in rows if round(r["effort"]) > 0]    # années où il reste un effort (avant l'année N) : un montant au-dessus de chaque colonne (€/mois)
+    out += t(X1, ym - (20 if (efforts and rows[-1] in efforts) else 7), f"Mensualité {eur(round(mens))}", C["text"], 11, 700, "end")
+    rD = rows[-1]
+    for r in efforts:
+        out += t((X(r["annee"] - 1) + X(r["annee"])) / 2, ym - 6, f"{round(r['effort'])}", C["tan"], 9.5 if D > 20 else 10.5, 700)
     out += t(X1, Y(rD["total"]) - 8, eur(round(rD["total"])), C["text"], 11, 700, "end")
     if N:                                                    # colonne de l'année N : première année où les loyers couvrent la mensualité
         xa, xb = X(N - 1), X(N)
