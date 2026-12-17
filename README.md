@@ -89,6 +89,8 @@ Sans financement retenu, `emprunte`, `duree`, `taux`, `assurance`, `pertinence` 
 | `horizon_courbe` | entier (années) | absent : la courbe s'arrête au dernier horizon | refus si ce n'est pas un entier compris entre le dernier horizon et 50. Test : `tests/test_horizon_courbe.py` |
 | `page_relais` | booléen | absent : page affichée si le financement est retenu, jamais sinon | refus si ce n'est pas un booléen, ou si `true` sans financement retenu. `false` retire la page. Test : `tests/test_page_relais.py` |
 
+**Mise en page de la page « mise en place » (décision du 17/12/2026)** : quand le chemin se scinde en deux lignes (financement retenu, ou plusieurs contrats d'assurance-vie), l'écart entre les deux lignes est resserré (ligne basse à 150 px au lieu de 196) pour que le bloc « À savoir » ne soit plus collé au pied de page. Aucun champ nouveau ; rendu seulement.
+
 ### Page de mise en place (`mise_en_place`, `docs_fournis`)
 | Champ | Type | Obligatoire / défaut | Contrôles de `gen.py` |
 |---|---|---|---|

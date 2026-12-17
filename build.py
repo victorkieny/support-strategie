@@ -1022,7 +1022,8 @@ def page7(d):
     W = 698
     # plusieurs contrats d'assurance-vie nouveaux : le chemin se scinde en deux étapes de même rang (un nœud par contrat), validation et enveloppes précédentes à mi-hauteur
     split = bool(d.get("av_contrats")) and not hf and not d.get("deja_souscrit") and not d.get("signe") and not d.get("av_cache")
-    ys = 118 if (hf or split) else 40            # sans financement ni scission : une seule ligne, la validation est à sa hauteur
+    YB = 150                                     # hauteur de la ligne basse quand le chemin se scinde en deux (décision du 17/12/2026 : resserré, était 196)
+    ys = (40 + YB) // 2 if (hf or split) else 40  # sans financement ni scission : une seule ligne, la validation est à sa hauteur
     pc = lambda x: str(round(x * 100, 1)).replace(".", ",").replace(",0", "")
     # --- frise : deux lignes parallèles après la validation
     nodes = []   # (x, y, num, couleur, titre, sous-titre)
@@ -1050,14 +1051,14 @@ def page7(d):
     for i_t, (col_t, t1_t, t2_t) in enumerate(top):
         nodes.append((xa[i_t], ys if split else 40, 2 + i_t, col_t, t1_t, t2_t))
     if split:    # deux étapes de même rang, l'une au-dessus de l'autre : un contrat chacune
-        for (y_c, k_c) in zip((40, 196), d["av_contrats"]):
+        for (y_c, k_c) in zip((40, YB), d["av_contrats"]):
             nodes.append((xa[n_top], y_c, 2 + n_top, C["gold"], f"Assurance-vie<br>{k_c['nom']}", f"{eur(k_c['initial'])}<br>+ {num(k_c['mensuel'])}\u00a0€/mois"))
     if ds:    # étape finale : mise en place des versements mensuels
         nodes.append((xa[n_top], 40, 2 + n_top, C["tan"], "Versements mensuels", f"{ds.get('montant', 'montants à définir')}<br><b style='color:{C['tan']}'>{ds.get('date', '')}</b>"))
     if hf:
-        nodes.append((xa[0], 196, 2, C["lev"], "Étude du financement", "étude personnalisée,<br>sans engagement" + ("<br><b style='color:#86a08a'>✓ Réalisée</b>" if d.get("etude_faite") else "")))
-        nodes.append((xa[1], 196, 3, C["lev"], "SCPI en financement", f"{eur(f['emprunte'])} financés<br>si l’étude est retenue"))
-    H7 = 268 if (hf or split) else 120
+        nodes.append((xa[0], YB, 2, C["lev"], "Étude du financement", "étude personnalisée,<br>sans engagement" + ("<br><b style='color:#86a08a'>✓ Réalisée</b>" if d.get("etude_faite") else "")))
+        nodes.append((xa[1], YB, 3, C["lev"], "SCPI en financement", f"{eur(f['emprunte'])} financés<br>si l’étude est retenue"))
+    H7 = YB + 72 if (hf or split) else 120
     svg = f'<svg style="position:absolute;left:0;top:0" width="{W}" height="{H7}" viewBox="0 0 {W} {H7}"><defs><marker id="ah7" markerWidth="9" markerHeight="9" refX="6" refY="4.5" orient="auto"><path d="M1 1 L7 4.5 L1 8" fill="none" stroke="{C["gold"]}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>'
     if split:
         if n_top > 1:
@@ -1080,17 +1081,17 @@ def page7(d):
             o += f'<path d="M{xs[nb - 1] + 20:g} {y} H{xs[nb] - 22:g}" fill="none" stroke="{C["gold"]}" stroke-width="1.6" marker-end="url(#ah7)"/>'
         return o
     if hf:
-        svg += f'<path d="M{xa[0]} 196 H{xa[1]}" stroke="{C["line"]}" stroke-width="3"/>'
-        svg += f'<path d="M{x1+18:g} 118 C{x1+82:g} 118 {x1+92:g} 40 {xa[0]-20:g} 40" fill="none" stroke="{C["gold"]}" stroke-width="1.6"{mk(kd > 0)}/>'
-        svg += f'<path d="M{x1+18:g} 118 C{x1+82:g} 118 {x1+92:g} 196 {xa[0]-20:g} 196" fill="none" stroke="{C["gold"]}" stroke-width="1.6"{mk(fd)}/>'
-        svg += jalons(196, xa, 1 if fd else 0, 2)
+        svg += f'<path d="M{xa[0]} {YB} H{xa[1]}" stroke="{C["line"]}" stroke-width="3"/>'
+        svg += f'<path d="M{x1+18:g} {ys} C{x1+82:g} {ys} {x1+92:g} 40 {xa[0]-20:g} 40" fill="none" stroke="{C["gold"]}" stroke-width="1.6"{mk(kd > 0)}/>'
+        svg += f'<path d="M{x1+18:g} {ys} C{x1+82:g} {ys} {x1+92:g} {YB} {xa[0]-20:g} {YB}" fill="none" stroke="{C["gold"]}" stroke-width="1.6"{mk(fd)}/>'
+        svg += jalons(YB, xa, 1 if fd else 0, 2)
     elif split:                                               # la validation mène aux enveloppes précédentes, puis le chemin se scinde en deux contrats d'assurance-vie
         if n_top > 0:
             svg += f'<path d="M{x1+20:g} {ys} H{xa[0]-22:g}" fill="none" stroke="{C["gold"]}" stroke-width="1.6" marker-end="url(#ah7)"/>'
         ox = (xa[n_top - 1] if n_top > 0 else x1) + 18
         ex = xa[n_top] - 20
         dx = ex - ox
-        for y_c in (40, 196):
+        for y_c in (40, YB):
             svg += f'<path d="M{ox:g} {ys} C{ox + .3 * dx:g} {ys} {ox + .4 * dx:g} {y_c} {ex:g} {y_c}" fill="none" stroke="{C["gold"]}" stroke-width="1.6" marker-end="url(#ah7)"/>'
     elif not ds:                                              # une seule flèche : de la validation vers la ligne des souscriptions
         svg += f'<path d="M{x1+20:g} 40 H{xa[0]-22:g}" fill="none" stroke="{C["gold"]}" stroke-width="1.6"{mk(kd > 0)}/>'
@@ -1099,7 +1100,7 @@ def page7(d):
     for x, y, n, col, t1, t2 in nodes:
         svg += f'<circle cx="{x}" cy="{y}" r="17" fill="{col}"/><text x="{x}" y="{y+5}" text-anchor="middle" fill="#2a251f" font-size="14" font-weight="700" font-family="Bodoni Moda">{n}</text>'
     svg += "</svg>"
-    frise = f'<div style="position:relative;width:{W}px;height:{270 if (hf or split) else 150}px">{svg}'
+    frise = f'<div style="position:relative;width:{W}px;height:{YB + 74 if (hf or split) else 150}px">{svg}'
     for x, y, n, col, t1, t2 in nodes:
         top = y + 26 if n != 1 else y + 26
         frise += f'<div style="position:absolute;left:{x-72}px;top:{top}px;width:144px;text-align:center"><div style="font-size:12px;font-weight:600">{t1}</div><div style="font-size:9.5px;color:var(--muted);line-height:1.45;margin-top:3px">{t2}</div></div>'
@@ -1131,7 +1132,7 @@ def page7(d):
 <p class="lead">{lead7}</p>
 <div class="rule"></div>
 <div style="margin-top:18px">{frise}</div>
-<div class="card" style="margin-top:34px;padding:14px 20px"><div class="lbl" style="color:var(--gold)">À préparer</div><table style="margin-top:6px;width:100%"><tr><td class="lbl" style="font-size:8.5px;padding-bottom:4px">Document</td><td class="lbl" style="font-size:8.5px;padding-bottom:4px;width:1%;white-space:nowrap">Statut</td></tr>{docs_html}</table></div>
+<div class="card" style="margin-top:30px;padding:14px 20px"><div class="lbl" style="color:var(--gold)">À préparer</div><table style="margin-top:6px;width:100%"><tr><td class="lbl" style="font-size:8.5px;padding-bottom:4px">Document</td><td class="lbl" style="font-size:8.5px;padding-bottom:4px;width:1%;white-space:nowrap">Statut</td></tr>{docs_html}</table></div>
 {savoir_html(d)}
 """
     return shell(7 if hf else 6, 3, inner, d)
