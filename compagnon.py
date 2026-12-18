@@ -47,8 +47,8 @@ def verifier(c):
     except ValueError as e:
         E.append(str(e))
     at = c.get("a_terme")
-    if at is not None and not (isinstance(at, list) and 2 <= len(at) <= 3 and all(isinstance(x, str) and 3 <= len(x.strip()) <= 80 for x in at)):
-        E.append("a_terme : liste de 2 ou 3 textes courts (3 à 80 caractères), au tutoiement, ou champ absent (fichier compagnon sans bloc A_TERME)")
+    if at is not None and not (isinstance(at, list) and 1 <= len(at) <= 3 and all(isinstance(x, str) and 3 <= len(x.strip()) <= 80 for x in at)):
+        E.append("a_terme : liste de 1 à 3 textes courts (3 à 80 caractères), au tutoiement, ou champ absent (fichier compagnon sans bloc A_TERME)")
     return E
 
 

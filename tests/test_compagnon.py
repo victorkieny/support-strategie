@@ -60,7 +60,10 @@ verifie("aucun insécable", not re.search(r"[\u202f\u00a0]", t))
 # 2. a_terme
 c2 = copy.deepcopy(c); c2["a_terme"] = ["Optimiser ta fiscalité", "Préparer la transmission"]
 verifie("a_terme bloc", bloc(fichier(c2)[0], "A_TERME") == ["A_TERME:", "- Optimiser ta fiscalité", "- Préparer la transmission"])
-for nom, val in (("1 item", ["Optimiser ta fiscalité"]), ("4 items", ["aaaa"] * 4), ("pas un texte", ["Optimiser ta fiscalité", 3]), ("trop long", ["Optimiser ta fiscalité", "x" * 81]), ("pas une liste", "Optimiser ta fiscalité")):
+c2b = copy.deepcopy(c); c2b["a_terme"] = ["Optimiser ta fiscalité"]
+verifie("a_terme : 1 item accepté", not any(e.startswith("a_terme") for e in compagnon.verifier(c2b)))
+verifie("a_terme : bloc à 1 item", bloc(fichier(c2b)[0], "A_TERME") == ["A_TERME:", "- Optimiser ta fiscalité"])
+for nom, val in (("liste vide", []), ("4 items", ["aaaa"] * 4), ("pas un texte", ["Optimiser ta fiscalité", 3]), ("trop long", ["Optimiser ta fiscalité", "x" * 81]), ("pas une liste", "Optimiser ta fiscalité")):
     c3 = copy.deepcopy(c); c3["a_terme"] = val
     verifie(f"a_terme refusé ({nom})", any(e.startswith("a_terme") for e in compagnon.verifier(c3)))
 c3 = copy.deepcopy(c); c3["a_terme"] = ["Optimiser ta crédit", "Préparer la transmission"]
