@@ -9,6 +9,7 @@ Dépôt **privé** : code uniquement, jamais de données client (dossier `client
 - Calculs : exécutés par le JavaScript des simulateurs de Victor, tel quel, depuis le dépôt `victorkieny/site-internet`
   (`une-pierre-deux-coups.html`, `projection.html`) — cloné automatiquement si absent. Le modèle n'assemble que les résultats.
 - Contrôles : entrées avant génération, PDF après (pages, mots interdits, autofinancement).
+- Sorties : le PDF et le fichier compagnon `strategie-<slug>.txt` pour Prez-R2 (voir « Fichier compagnon »).
 - Tests : `python3 tests/run_all.py` lance tous les `tests/test_*.py` et doit afficher `OK n/n` (seule référence : aucun nombre de tests n'est écrit ailleurs).
 
 ## Référence des champs du JSON
@@ -27,8 +28,10 @@ Aucun contrôle de type hors ceux indiqués : un montant écrit en texte (par ex
 | `client.registre` | `"tu"`, `"vous"` ou `"couple"` | obligatoire | refus hors de ces trois valeurs ; `main()` refuse en plus tout autre registre que `"tu"` (les textes « vous » et « couple » n'existent pas) ; KeyError si absent |
 | `client.prenoms` | liste de textes | obligatoire | refus si le nombre n'est pas 2 pour `"couple"`, 1 sinon ; KeyError si absent. Affichés joints par « et » |
 | `client.nom` | texte | obligatoire | KeyError à la préparation si absent. Nom complet : en-tête de chaque page et nom du fichier PDF (les caractères `\ / : * ? " < > \|` sont remplacés par une espace) |
+| `client.slug` | texte (minuscules, chiffres, tirets) | absent : dérivé de `client.nom` (voir « Fichier compagnon ») | refus si le format n'est pas respecté, ou si `client.nom` ne commence pas par `client.prenoms[0]` et que le champ est absent. N'apparaît pas dans le PDF |
 | `rdv.date` | texte `AAAA-MM-JJ` | obligatoire | refus si le format n'est pas une date ISO ; KeyError si absent. Affichée « J mois AAAA » ; fixe aussi les mois et années des pièces demandées (page de mise en place) |
 | `rdv.passe` | `"brouillon"` ou `"final"` | obligatoire | refus hors de ces deux valeurs, absent compris. Pied de page « Brouillon » en brouillon, vide en final |
+| `a_terme` | liste de 2 ou 3 textes | absent : pas de bloc `A_TERME` dans le fichier compagnon (avertissement) | refus si ce n'est pas une liste de 2 ou 3 textes de 3 à 80 caractères. Futures préconisations, au tutoiement : jamais dans le PDF, uniquement dans le fichier compagnon ; parcouru comme les autres textes (SONCAS, « crédit »). Test : `tests/test_compagnon.py` |
 | `titre` | liste de 1 ou 2 textes | absent : « <Prénom> : ce que tu as, ce que tu veux, et comment y arriver. » | refus si ce n'est pas une liste de 1 ou 2 textes de 8 à 42 caractères (après suppression des espaces de bord). Au rendu, la taille se réduit si le titre déborde (plancher 26 px) |
 | `sous_titre` | texte | absent : « Ce qui a été défini lors de notre rendez-vous du J mois AAAA, et ce que cela donne dans le temps. » | refus hors de 20 à 240 caractères (après suppression des espaces de bord). `&` et `<` sont échappés. Test : `tests/test_sous_titre.py` |
 
@@ -124,6 +127,29 @@ Objet facultatif ; voir le paragraphe `declare` plus bas pour l'affichage.
 | `loyers_taux_simu` | 5,5 %/an (SCPI en financement) | refus de toute autre valeur |
 
 Refus aussi pour une clé inconnue, une valeur non numérique (booléen compris) ou un champ qui n'est pas un objet. Test : `tests/test_controle_hypotheses.py`.
+
+## Fichier compagnon (`strategie-<slug>.txt`)
+Contrat entre ce générateur (qui l'écrit) et le moteur de présentation Prez-R2 (qui le lit à la place de l'entretien de création). **Cette section est la seule description de la syntaxe et des règles de dérivation** ; Prez-R2 ne décrit que ce qu'il fait de chaque bloc et garde ses propres textes (bullets par défaut, variantes A/B, questions, seuil de la simulation assurance-vie, disponibilité des supports). Implémentation : `compagnon.py`, appelé par `gen.py` après chaque génération réussie (brouillon comme finale). Test : `tests/test_compagnon.py`.
+
+- **Où** : à côté du PDF, dans `--out`, sous le nom `strategie-<slug>.txt`. Donnée client : jamais dans git (`out/*.txt` et `strategie-*.txt` sont ignorés), jamais dans Notion.
+- **Syntaxe** : texte brut UTF-8, blocs séparés par une ligne vide, chaque bloc introduit par `CLE:`. Montants en espaces simples (pas d'insécables), tout montant mensuel suffixé `/mois`, arrondis du PDF.
+- **Version du format** : `FORMAT: 1`. Tout changement de syntaxe incrémente `compagnon.FORMAT` ; un lecteur qui ne connaît pas la valeur s'arrête au lieu de deviner.
+
+| Clé | Contenu et règle de dérivation |
+|---|---|
+| `FORMAT`, `PASSE`, `VERSION` | numéro de format ; `rdv.passe` (`brouillon` ou `final`) ; date `AAAA-MM-JJ` de `--version`, la même que le nom et le pied de page du PDF. Un brouillon porte des montants provisoires |
+| `CLIENT` | slug : nom de famille puis prénom, minuscules, sans accents, tirets (« Alex Martin » devient `martin-alex`). Le nom de famille est ce qui suit `client.prenoms[0]` dans `client.nom` ; sinon, ou pour forcer une forme, `client.slug` ; refus si indéterminé |
+| `NOM_AFFICHE` | `client.nom` tel quel (avec accents) : la forme à afficher sur les slides |
+| `TUTOIEMENT` | `oui` (seul registre supporté) |
+| `KPIS_CONSTAT` | 3 lignes `libellé \| valeur` : épargne de précaution (`situation.precaution`), épargne à investir (`situation.investir`), capacité d'épargne mensuelle = versement mensuel total retenu (voir `EFFORT_EPARGNE_MENSUEL_TOTAL`) |
+| `SUPPORTS_EXISTANTS` | `situation.composition`, une ligne `- libellé \| montant` par poste, dans l'ordre du JSON |
+| `OBJECTIFS` | `objectifs`, mot pour mot, même ordre |
+| `EFFORT_EPARGNE_MENSUEL_TOTAL` | `model.montants_leviers(d)[1]` : versements mensuels AV + SCPI + PER, plus l'effort du financement quand il est retenu ; carte « Versement mensuel » de la page 1. Ce n'est ni l'« effort réel mensuel » de la page 4, ni `leviers.capacite_mensualite` |
+| `PRECONISATIONS` | quatre lignes fixes, dans l'ordre PER, Assurance-vie, SCPI en direct, SCPI en financement, chacune `oui` ou `non` : `oui` si initial + mensuel > 0 (SCPI en financement : `financement.retenu`). Sous un `oui` : `bullets: défaut` (textes de Prez-R2) ; SCPI en direct : en plus `3e bullet (variante A\|B)`, B si `scpi.reinvestir_loyers` vaut `true`, A sinon (`false` ou `"apres_autofinancement"`) ; assurance-vie avec `av.contrats` : un sous-bloc `  - <nom du contrat> : <phrase de rôle>` par contrat (phrases de `model.ROLES_AV`), sans `bullets: défaut`. Dernière ligne : `Déjà en place avant ce RDV` : `néant`, ou la liste `  - <enveloppe> : <initial> de versement initial ; <mensuel>/mois` des enveloppes de `mise_en_place.signe`, ou de toutes les enveloppes à montants non nuls avec `mise_en_place.deja_souscrit` (plus `  - versements mensuels : <montant> ; <date>` si `deja_souscrit.montant` est renseigné) |
+| `BUDGET_CLOTURE` | une ligne : `Capacité d'épargne mensuelle : <versement mensuel total> ; Capacité d'investissement initial : <model.montants_leviers(d)[0]>` (apport du financement compris) |
+| `A_TERME` | `a_terme`, un item par ligne `- ...`. Bloc omis si le champ est absent |
+
+Pas de calcul propre au fichier : chaque montant vient de `model.montants_leviers` ou du JSON, et le test vérifie que chaque montant du fichier figure dans le texte du PDF. Les assurance-vie mono-contrat ne transmettent pas `av.role` (Prez-R2 applique ses bullets par défaut).
 
 ## Dépendances
 Python 3, Node 22, Playwright (Chromium via `/usr/bin/google-chrome`), poppler (`pdfinfo`, `pdftotext`), git.

@@ -3,3 +3,5 @@ out/*.pdf
 out/*.html
 maquette_render.html
 clients/
+out/*.txt
+strategie-*.txt

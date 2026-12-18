@@ -3,6 +3,7 @@
 import argparse, datetime, json, os, re, subprocess, sys
 
 from model import est_livret, LIVRETS_AGREGE, ROLES_AV, montants_leviers, HYP_DEFAUT, APPORT_DEFAUT, APPORT_MIN, eur
+import compagnon
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TMI_VALIDES = (0, 0.11, 0.30, 0.41, 0.45)       # barème de l'IR : à vérifier chaque année
@@ -249,6 +250,7 @@ def valider(c):
         E.append(f"économie d'impôt PER année 1 ({eco1:.0f} €) supérieure à l'impôt prévisionnel ({L.get('impot_annee')} €)")
     if has_per and "economie_annee1" not in c["per"]:
         W.append("économie d'impôt PER = versement × TMI (approximation) ; renseigner per.economie_annee1 si le cas est limite")
+    E += compagnon.verifier(c)       # slug du fichier compagnon et champ a_terme (README, « Fichier compagnon »)
     for chemin, t in _textes_client(c):
         if re.search(r"\bSONCAS\b", t, re.I):
             E.append(f"{chemin} : mention de SONCAS interdite dans le document")
@@ -338,7 +340,13 @@ def main():
     for w in W2: print("  ! " + w)
     if E2:
         print("ÉCHEC contrôles PDF :"); [print("  ✗ " + e) for e in E2]; sys.exit(1)
+    fichier = os.path.join(a.out, f"strategie-{compagnon.slug(c)}.txt")       # fichier compagnon pour Prez-R2 (README) : mêmes passe et date que le PDF
+    with open(fichier, "w", encoding="utf-8") as f:
+        f.write(compagnon.texte(c, d, jour))
     print("OK  " + pdf)
+    print("OK  " + fichier)
+    if not c.get("a_terme"):
+        print("  ! a_terme absent : le fichier compagnon n'a pas de bloc A_TERME (futures préconisations, hors PDF) ; à demander à Victor avant de le remettre à Prez-R2")
 
 
 if __name__ == "__main__":
