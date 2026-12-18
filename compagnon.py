@@ -104,6 +104,11 @@ def texte(c, d, version):
             L.append("  bullets: défaut")
         if cle == "scpi":
             L.append(f"  3e bullet (variante {'B' if env.get('reinvestir_loyers') is True else 'A'})")
+        if cle == "per":       # les bullets par défaut du PER citent la TMI du client et l'année des versements complémentaires (rdv + 1)
+            tmi = (c.get("leviers") or {}).get("tmi")
+            if tmi is not None:
+                L.append(f"  TMI: {round(tmi * 100)} %")
+            L.append(f"  annee_versements_complementaires: {int(c['rdv']['date'][:4]) + 1}")
     fin = c["financement"]["retenu"]
     L.append(f"- SCPI en financement: {'oui' if fin else 'non'}")
     if fin:

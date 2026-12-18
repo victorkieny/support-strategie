@@ -51,7 +51,7 @@ verifie("kpis", kp == ["KPIS_CONSTAT:", "Épargne de précaution | 15 000 €", 
 verifie("supports (ordre du JSON)", bloc(t, "SUPPORTS_EXISTANTS") == ["SUPPORTS_EXISTANTS:", "- Livret A | 15 000 €", "- LDDS | 12 000 €", "- PEA | 15 000 €"])
 verifie("objectifs mot pour mot", bloc(t, "OBJECTIFS") == ["OBJECTIFS:"] + [f"- {o}" for o in c["objectifs"]])
 pr = bloc(t, "PRECONISATIONS")
-verifie("préconisations", pr == ["PRECONISATIONS:", "- PER: oui", "  bullets: défaut", "- Assurance-vie: oui", "  bullets: défaut", "- SCPI en direct: oui", "  bullets: défaut",
+verifie("préconisations", pr == ["PRECONISATIONS:", "- PER: oui", "  bullets: défaut", "  TMI: 30 %", "  annee_versements_complementaires: 2027", "- Assurance-vie: oui", "  bullets: défaut", "- SCPI en direct: oui", "  bullets: défaut",
                                   "  3e bullet (variante A)", "- SCPI en financement: oui", "  bullets: défaut", "- Déjà en place avant ce RDV: néant"], "\n".join(pr))
 verifie("budget", bloc(t, "BUDGET_CLOTURE")[1] == f"Capacité d'épargne mensuelle : {norm(model.eur(mens))}/mois ; Capacité d'investissement initial : {norm(model.eur(ini))}", "\n".join(bloc(t, "BUDGET_CLOTURE")))
 verifie("sans a_terme, pas de bloc", "A_TERME" not in t)
@@ -71,9 +71,14 @@ for valeur, attendu in ((False, "A"), (True, "B"), ("apres_autofinancement", "A"
     c4 = copy.deepcopy(c); c4["scpi"]["reinvestir_loyers"] = valeur
     verifie(f"variante {valeur}", f"  3e bullet (variante {attendu})" in fichier(c4)[0])
 
+# 3 bis. PER : TMI du client et année des versements complémentaires (année du rendez-vous + 1)
+c41 = copy.deepcopy(c); c41["leviers"]["tmi"] = 0.41; c41["rdv"]["date"] = "2027-01-05"
+t41 = fichier(c41)[0]
+verifie("PER TMI 41 %", "  TMI: 41 %" in t41 and "  annee_versements_complementaires: 2028" in t41, "\n".join(bloc(t41, "PRECONISATIONS")[:5]))
+
 # 4. sans PER, sans financement : « non »
 t5 = fichier(spec("client_sans_per_exemple.json"))[0]
-verifie("sans PER", "- PER: non" in t5 and "  bullets: défaut" in t5)
+verifie("sans PER", "- PER: non" in t5 and "  bullets: défaut" in t5 and "TMI:" not in t5 and "annee_versements" not in t5)
 t6 = fichier(spec("client_sans_financement_exemple.json"))[0]
 verifie("sans financement", "- SCPI en financement: non" in t6 and "- SCPI en financement: oui" not in t6)
 
