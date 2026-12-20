@@ -65,6 +65,9 @@ verifie("bullets identiques sur les deux slides", [p["bullets"] for p in R["prec
 
 # nombre d'états des slides de clôture : la formule reproduit le gabarit (3 préconisations) et le moteur atteint bien « À terme »
 verifie("états : formule = gabarit (réflexion)", deck.nb_etats("cloture-reflexion", G["cloture-reflexion"]["preconisations"]) == len(G["cloture-reflexion"]["states"]), str(len(G["cloture-reflexion"]["states"])))
+Gc = G["constat-demo"]
+verifie("états constat : formule = gabarit (5 supports, 3 KPI)", deck.nb_etats_constat(Gc["supports"], Gc["kpis"]) == len(Gc["states"]), f"{len(Gc['states'])}")
+verifie("états constat : deck du client", len(S["constat-demo"]["states"]) == 2 + len(S["constat-demo"]["supports"]) + len(S["constat-demo"]["kpis"]), str(len(S["constat-demo"]["states"])))
 verifie("états : formule = gabarit (détail)", deck.nb_etats("cloture-detail", G["cloture-detail"]["preconisations"]) == len(G["cloture-detail"]["states"]), str(len(G["cloture-detail"]["states"])))
 verifie("états : deck du client", len(R["states"]) == deck.nb_etats("cloture-reflexion", R["preconisations"]) and len(D["states"]) == deck.nb_etats("cloture-detail", D["preconisations"]))
 verifie("états : plus nombreux avec 4 préconisations que le gabarit", len(D["states"]) > len(G["cloture-detail"]["states"]), f"{len(D['states'])} / {len(G['cloture-detail']['states'])}")

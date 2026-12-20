@@ -78,7 +78,7 @@ def _horizon(libelle):
     """Disponibilité réelle d'un support ; None si le support n'est pas dans la table (à demander à Victor, puis à ajouter ici)."""
     n = _norm(libelle)
     for cle in sorted(HORIZON, key=len, reverse=True):          # plus long d'abord : « livret jeune » avant « livret a »
-        if n == _norm(cle) or n.startswith(_norm(cle) + " "):
+        if f" {_norm(cle)} " in f" {n} ":      # mot(s) entiers, n'importe où : « Épargne salariale - PEE », « Livret A - BPDA », « SCPI Corum »
             return HORIZON[cle]
     return None
 
@@ -182,6 +182,12 @@ def _preconisations(c, d):
     return en_tete(reflexion), en_tete(detail)
 
 
+def nb_etats_constat(supports, kpis):
+    """Nombre d'états de la slide constat (js/slides/constat.js) : état 0 (titre), un par support, un pour les objectifs, un par KPI.
+    Le gabarit (5 supports, 3 KPI) en compte 10 ; un client à 4 supports et 4 KPI en compte 10 par coïncidence, 3 supports et 3 KPI en compte 8."""
+    return 2 + len(supports) + len(kpis)
+
+
 def nb_etats(slide_type, precos):
     """Nombre d'états (clics) d'une slide de clôture, calculé comme le moteur (js/slides/cloture-reflexion.js et cloture-detail.js) : état 0 = titre et budget,
     puis par préconisation un état pour le nom, un par puce et (réflexion seulement, hors « déjà en place ») un par question, puis un état « À terme ».
@@ -259,6 +265,7 @@ def construire(c, d, version):
         i = s["id"]
         if s["type"] == "constat":
             s["kpis"], s["supports"], s["objectifs"] = _kpis(c), _supports(c), list(c["objectifs"])
+            s["states"] = [{} for _ in range(nb_etats_constat(s["supports"], s["kpis"]))]
         elif i in ("av-resilience", "av-resilience-covid"):
             s["montantInitial"] = _montant_initial_resilience(c)
         elif i == "av-impact-40":
