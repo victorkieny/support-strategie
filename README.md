@@ -105,15 +105,15 @@ Sans financement retenu, `emprunte`, `duree`, `taux`, `assurance`, `pertinence` 
 | `docs_fournis` | liste de clés | défaut `[]` | aucun : clés reconnues `mandat`, `identite`, `rib`, `domicile`, `paie_dec`, `paie3`, `releves3`, `impots`, `hebergement`, `bail` (statut « Reçu » ; les autres lignes sont « À fournir », et la ligne « Mandat de recherche » d'un financement retenu est « À signer », ou « ✓ Signé » avec la clé `mandat`) ; toute autre clé est ignorée |
 
 ### Montants indiqués à l'audit (`declare`)
-Objet facultatif ; voir le paragraphe `declare` plus bas pour l'affichage.
+Objet **obligatoire** depuis le 20/12/2026 (tous les supports) : `gen.py` refuse un dossier sans `declare.initial` ou `declare.mensuel`. Ces plafonds s'affichent en page 1 (voir le paragraphe `declare` plus bas) et sont repris tels quels dans le fichier compagnon (voir « Fichier compagnon »).
 
 | Champ | Type | Contrôles de `gen.py` |
 |---|---|---|
-| `declare.initial` | nombre > 0 (€) | refus si le versement initial retenu (AV + SCPI + PER + apport) le dépasse |
-| `declare.mensuel` | nombre > 0 (€) | refus par `main()` après préparation si le versement mensuel affiché (financement compris) le dépasse |
-| `declare.source` | texte | jamais affiché, jamais contrôlé |
+| `declare.initial` | nombre > 0 (€), obligatoire | refus si absent, ou si le versement initial retenu (AV + SCPI + PER + apport) le dépasse |
+| `declare.mensuel` | nombre > 0 (€), obligatoire | refus si absent ; refus par `main()` après préparation si le versement mensuel affiché (financement compris) le dépasse |
+| `declare.source` | texte, facultatif | jamais affiché, jamais contrôlé |
 
-`declare` doit être un objet, sans autre clé ; un montant doit être un nombre strictement positif (booléen refusé). Test : `tests/test_declare.py`.
+`declare` doit être un objet, sans autre clé ; un montant doit être un nombre strictement positif (booléen refusé). Les 14 modèles de `spec/` portent un `declare` fictif (`source` = « fictif »). Test : `tests/test_declare.py`.
 
 ### Hypothèses (`hypotheses`)
 À ne jamais renseigner : les valeurs sont fixes (`model.HYP_DEFAUT`), jamais surchargées par client. Les écrire à l'identique est accepté.
@@ -141,15 +141,15 @@ Contrat entre ce générateur (qui l'écrit) et le moteur de présentation Prez-
 | `CLIENT` | slug : nom de famille puis prénom, minuscules, sans accents, tirets (« Alex Martin » devient `martin-alex`). Le nom de famille est ce qui suit `client.prenoms[0]` dans `client.nom` ; sinon, ou pour forcer une forme, `client.slug` ; refus si indéterminé |
 | `NOM_AFFICHE` | `client.nom` tel quel (avec accents) : la forme à afficher sur les slides |
 | `TUTOIEMENT` | `oui` (seul registre supporté) |
-| `KPIS_CONSTAT` | 3 lignes `libellé \| valeur` : épargne de précaution (`situation.precaution`), épargne à investir (`situation.investir`), capacité d'épargne mensuelle = versement mensuel total retenu (voir `EFFORT_EPARGNE_MENSUEL_TOTAL`) |
+| `KPIS_CONSTAT` | 3 lignes `libellé \| valeur` : épargne de précaution (`situation.precaution`), épargne à investir (`situation.investir`), capacité d'épargne mensuelle = `declare.mensuel`, le plafond communiqué par le client à l'audit (et non le versement mensuel retenu, voir `EFFORT_EPARGNE_MENSUEL_TOTAL`) |
 | `SUPPORTS_EXISTANTS` | `situation.composition`, une ligne `- libellé \| montant` par poste, dans l'ordre du JSON |
 | `OBJECTIFS` | `objectifs`, mot pour mot, même ordre |
 | `EFFORT_EPARGNE_MENSUEL_TOTAL` | `model.montants_leviers(d)[1]` : versements mensuels AV + SCPI + PER, plus l'effort du financement quand il est retenu ; carte « Versement mensuel » de la page 1. Ce n'est ni l'« effort réel mensuel » de la page 4, ni `leviers.capacite_mensualite` |
 | `PRECONISATIONS` | quatre lignes fixes, dans l'ordre PER, Assurance-vie, SCPI en direct, SCPI en financement, chacune `oui` ou `non` : `oui` si initial + mensuel > 0 (SCPI en financement : `financement.retenu`). Sous un `oui` : `bullets: défaut` (textes de Prez-R2) ; PER : en plus `  TMI: <leviers.tmi en %>` (absent si `leviers.tmi` l'est) et `  annee_versements_complementaires: <année de rdv.date + 1>`, que les bullets par défaut du PER citent ; SCPI en direct : en plus `3e bullet (variante A\|B)`, B si `scpi.reinvestir_loyers` vaut `true`, A sinon (`false` ou `"apres_autofinancement"`) ; assurance-vie avec `av.contrats` : un sous-bloc `  - <nom du contrat> : <phrase de rôle>` par contrat (phrases de `model.ROLES_AV`), sans `bullets: défaut`. Dernière ligne : `Déjà en place avant ce RDV` : `néant`, ou la liste `  - <enveloppe> : <initial> de versement initial ; <mensuel>/mois` des enveloppes de `mise_en_place.signe`, ou de toutes les enveloppes à montants non nuls avec `mise_en_place.deja_souscrit` (plus `  - versements mensuels : <montant> ; <date>` si `deja_souscrit.montant` est renseigné) |
-| `BUDGET_CLOTURE` | une ligne : `Capacité d'épargne mensuelle : <versement mensuel total> ; Capacité d'investissement initial : <model.montants_leviers(d)[0]>` (apport du financement compris) |
+| `BUDGET_CLOTURE` | une ligne : `Capacité d'épargne mensuelle : <declare.mensuel> ; Capacité d'investissement initial : <declare.initial>`. Plafonds communiqués par le client à l'audit, ceux de « Jusqu'à X € » en page 1 (décision du 20/12/2026) ; les montants retenus (`montants_leviers`) restent dans `EFFORT_EPARGNE_MENSUEL_TOTAL` et `PRECONISATIONS` |
 | `A_TERME` | `a_terme`, un item par ligne `- ...`. Bloc omis si le champ est absent |
 
-Pas de calcul propre au fichier : chaque montant vient de `model.montants_leviers` ou du JSON, et le test vérifie que chaque montant du fichier figure dans le texte du PDF. Les assurance-vie mono-contrat ne transmettent pas `av.role` (Prez-R2 applique ses bullets par défaut).
+Pas de calcul propre au fichier : chaque montant vient de `model.montants_leviers` ou du JSON (`declare` pour les deux « capacités »), et le test vérifie que chaque montant du fichier figure dans le texte du PDF. Les assurance-vie mono-contrat ne transmettent pas `av.role` (Prez-R2 applique ses bullets par défaut).
 
 ## Dépendances
 Python 3, Node 22, Playwright (Chromium via `/usr/bin/google-chrome`), poppler (`pdfinfo`, `pdftotext`), git.
@@ -182,7 +182,7 @@ Page « Quand tes loyers prennent le relais » (affichée par défaut dès qu'un
 
 Loyers après le financement (simulateur du site, commit 011804b, branche `pierre2coups-post-financement`) : une fois le prêt remboursé, les loyers de la SCPI financée sont imposés au taux effectif (20 %) et, en mode `"apres_autofinancement"`, la poche B perçoit ses loyers au lieu de les réinvestir (tous les loyers sont perçus). Le générateur passe `fiscaliserLoyersFinancesApresPret` et `percevoirLoyersApresFinancement` et refuse de tourner (message explicite) si le simulateur du site ne contient pas ces champs. Page 5 : « Revenu passif (loyers SCPI) » sous chaque barre (valeur du simulateur arrondie à 10 €, la même que les loyers soient perçus ou réinvestis ; la page est serrée avec un PER, à contrôler au rendu) ; avec financement, « Financement en cours » tant que le prêt n'est pas remboursé. Conséquences au recalage : effort réel cumulé à 30 ans plus haut (loyers financés imposés), couverture et loyers perçus recalculés ; mode `"apres_autofinancement"` : patrimoine plus bas (la poche B ne réinvestit plus après le prêt), loyers perçus plus hauts. Test : `tests/test_apres_financement.py`.
 
-`declare` (optionnel, page 1) : montants communiqués par le client à l'audit, affichés sous les leviers « Versement initial » (« Jusqu'à X € ») et « Versement mensuel » (« Jusqu'à X €/mois »), dans le style du titre du levier (même police, graisse, taille, gris) mais en minuscules, seule la première lettre en capitale, collés à ce titre (au-dessus du montant, la carte ne grandit pas), sans autre texte : c'est une donnée du client, pas un levier proposé, donc pas le style blanc du « jusqu'à » de la carte « Capacité de financement » (décision du 03/12/2026). Champs tous optionnels, absent = rien d'affiché et HTML identique à avant : `initial`, `mensuel`, `source` (texte, non affiché, pour la traçabilité). Contrôles : versement initial retenu ≤ `initial`, versement mensuel affiché (financement compris) ≤ `mensuel` ; une égalité est acceptée et la ligne s'affiche quand même. Exemple : `spec/client_declare_exemple.json`, test : `tests/test_declare.py`.
+`declare` (optionnel, page 1) : montants communiqués par le client à l'audit, affichés sous les leviers « Versement initial » (« Jusqu'à X € ») et « Versement mensuel » (« Jusqu'à X €/mois »), dans le style du titre du levier (même police, graisse, taille, gris) mais en minuscules, seule la première lettre en capitale, collés à ce titre (au-dessus du montant, la carte ne grandit pas), sans autre texte : c'est une donnée du client, pas un levier proposé, donc pas le style blanc du « jusqu'à » de la carte « Capacité de financement » (décision du 03/12/2026). Depuis le 20/12/2026, `declare` est obligatoire (`initial` et `mensuel` requis, tout client en a donné à l'audit) ; `source` (texte, non affiché, pour la traçabilité) reste facultatif. Ces plafonds alimentent aussi le fichier compagnon. Contrôles : versement initial retenu ≤ `initial`, versement mensuel affiché (financement compris) ≤ `mensuel` ; une égalité est acceptée et la ligne s'affiche quand même. Exemple : `spec/client_declare_exemple.json`, test : `tests/test_declare.py`.
 
 ## Contrôles transversaux de `gen.py`
 Les contrôles propres à un champ sont dans la référence ci-dessus. Restent ici ceux qui portent sur l'ensemble du JSON ou sur le PDF.

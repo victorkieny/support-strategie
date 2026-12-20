@@ -88,5 +88,10 @@
  },
  "mise_en_place": {
   "masquer_page": true
+ },
+ "declare": {
+  "initial": 29000,
+  "mensuel": 500,
+  "source": "fictif"
  }
 }

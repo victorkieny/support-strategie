@@ -88,5 +88,10 @@
  "titre": [
   "Camille, le levier du financement",
   "au service d’un patrimoine immobilier."
- ]
+ ],
+ "declare": {
+  "initial": 27000,
+  "mensuel": 1500,
+  "source": "fictif"
+ }
 }

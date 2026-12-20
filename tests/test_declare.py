@@ -1,5 +1,5 @@
-"""Test des montants communiqués par le client à l'audit (champ optionnel `declare`, demande du 03/12/2026) :
-affichage « jusqu'à X € » sous « Versement initial » et « Versement mensuel » en page 1, absent sans le champ (rétro-compatible),
+"""Test des montants communiqués par le client à l'audit (champ `declare`, demande du 03/12/2026, obligatoire depuis le 20/12/2026) :
+affichage « jusqu'à X € » sous « Versement initial » et « Versement mensuel » en page 1, refus de génération sans declare.initial ou declare.mensuel,
 et refus de génération si le versement retenu dépasse le montant indiqué.
 Usage : python3 tests/test_declare.py"""
 import copy, json, os, re, subprocess, sys, tempfile
@@ -9,7 +9,6 @@ sys.path.insert(0, RACINE)
 import model
 
 SPEC = os.path.join(RACINE, "spec", "client_declare_exemple.json")
-SANS = os.path.join(RACINE, "spec", "client_exemple.json")
 base = json.load(open(SPEC, encoding="utf-8"))
 ko = {}
 
@@ -37,23 +36,18 @@ with tempfile.TemporaryDirectory() as tmp:
         ko["gen avec declare"] = (r.stdout + r.stderr)[-500:]
     else:
         t = page1(pdf)
-        n_avec = t.count("jusqu’à")
         for attendu in ("jusqu’à30000€", "jusqu’à700€/mois"):
             if attendu not in t:
                 ko["texte page 1"] = f"absent : {attendu}"
-
-with tempfile.TemporaryDirectory() as tmp:
-    r, pdf = gen(json.load(open(SANS, encoding="utf-8")), tmp)
-    if r.returncode != 0 or not pdf:
-        ko["gen sans declare"] = (r.stdout + r.stderr)[-500:]
-    elif "n_avec" in globals() and page1(pdf).count("jusqu’à") != n_avec - 2:      # la carte « Capacité de financement » porte déjà un « jusqu’à » : on compare les nombres d'occurrences
-        ko["rétro-compatibilité"] = "mention affichée sans champ declare"
 
 # cas refusés : (modification, fragment attendu dans le message d'échec)
 refus = {
     "initial dépassé": (lambda c: c["declare"].update(initial=20000), "versement initial retenu"),
     "mensuel dépassé": (lambda c: c["declare"].update(mensuel=500), "versement mensuel affiché"),
     "précaution (champ supprimé)": (lambda c: c["declare"].update(precaution=12000), "declare : objet"),
+    "declare absent": (lambda c: c.pop("declare"), "declare : obligatoire"),
+    "initial absent": (lambda c: c["declare"].pop("initial"), "declare : objet"),
+    "mensuel absent": (lambda c: c["declare"].pop("mensuel"), "declare : objet"),
     "champ inconnu": (lambda c: c["declare"].update(autre=1), "declare : objet"),
     "montant nul": (lambda c: c["declare"].update(mensuel=0), "strictement positifs"),
 }

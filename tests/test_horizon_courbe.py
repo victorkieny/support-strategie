@@ -61,6 +61,7 @@ for nom, mod in (("client_exemple.json", {}), ("client_reinvest_exemple.json", {
     c.update(horizons=[10, 15, 20], horizon_courbe=40)
     if "av" in mod:
         c["av"] = dict(c["av"], mensuel=mod["av"])          # versements trop élevés : les loyers ne les couvrent jamais
+        c["declare"] = dict(c["declare"], mensuel=5000)     # plafond déclaré (obligatoire) relevé en conséquence
     rc, pages, sortie = gen(c)
     attendue = attendu(c)
     if rc != 0:

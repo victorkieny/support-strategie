@@ -96,5 +96,10 @@
  "titre": [
   "Alex, des revenus qui complètent le tien,",
   "et une retraite préparée dès maintenant."
- ]
+ ],
+ "declare": {
+  "initial": 30000,
+  "mensuel": 700,
+  "source": "fictif"
+ }
 }

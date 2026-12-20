@@ -47,15 +47,24 @@ eff = [l for l in lignes(t) if l.startswith("EFFORT_EPARGNE_MENSUEL_TOTAL:")]
 verifie("effort", eff == [f"EFFORT_EPARGNE_MENSUEL_TOTAL: {norm(model.eur(mens))}/mois"], str(eff))
 verifie("effort = financement compris", mens == 150 + 100 + 150 + d["fin"]["effort"] and d["fin"]["effort"] > 0, f"{mens}")
 kp = bloc(t, "KPIS_CONSTAT")
-verifie("kpis", kp == ["KPIS_CONSTAT:", "Épargne de précaution | 15 000 €", "Épargne à investir | 27 000 €", f"Capacité d'épargne mensuelle | {norm(model.eur(mens))}/mois"], "\n".join(kp))
+verifie("kpis", kp == ["KPIS_CONSTAT:", "Épargne de précaution | 15 000 €", "Épargne à investir | 27 000 €", "Capacité d'épargne mensuelle | 700 €/mois"], "\n".join(kp))
+verifie("kpis : plafond déclaré, pas le montant retenu", mens != 700 and ini != 30000 and "Capacité d'épargne mensuelle | 700 €/mois" in kp, f"retenu {mens} / {ini}")
 verifie("supports (ordre du JSON)", bloc(t, "SUPPORTS_EXISTANTS") == ["SUPPORTS_EXISTANTS:", "- Livret A | 15 000 €", "- LDDS | 12 000 €", "- PEA | 15 000 €"])
 verifie("objectifs mot pour mot", bloc(t, "OBJECTIFS") == ["OBJECTIFS:"] + [f"- {o}" for o in c["objectifs"]])
 pr = bloc(t, "PRECONISATIONS")
 verifie("préconisations", pr == ["PRECONISATIONS:", "- PER: oui", "  bullets: défaut", "  TMI: 30 %", "  annee_versements_complementaires: 2027", "- Assurance-vie: oui", "  bullets: défaut", "- SCPI en direct: oui", "  bullets: défaut",
                                   "  3e bullet (variante A)", "- SCPI en financement: oui", "  bullets: défaut", "- Déjà en place avant ce RDV: néant"], "\n".join(pr))
-verifie("budget", bloc(t, "BUDGET_CLOTURE")[1] == f"Capacité d'épargne mensuelle : {norm(model.eur(mens))}/mois ; Capacité d'investissement initial : {norm(model.eur(ini))}", "\n".join(bloc(t, "BUDGET_CLOTURE")))
+verifie("budget (plafonds déclarés à l'audit, décision du 20/12/2026)", bloc(t, "BUDGET_CLOTURE")[1] == "Capacité d'épargne mensuelle : 700 €/mois ; Capacité d'investissement initial : 30 000 €", "\n".join(bloc(t, "BUDGET_CLOTURE")))
+cd = copy.deepcopy(c); cd["declare"].update(initial=33000, mensuel=900)
+verifie("plafonds suivent declare", bloc(fichier(cd)[0], "BUDGET_CLOTURE")[1] == "Capacité d'épargne mensuelle : 900 €/mois ; Capacité d'investissement initial : 33 000 €")
+verifie("effort retenu inchangé par declare", [l for l in lignes(fichier(cd)[0]) if l.startswith("EFFORT_EPARGNE_MENSUEL_TOTAL:")] == eff)
 verifie("sans a_terme, pas de bloc", "A_TERME" not in t)
 verifie("aucun insécable", not re.search(r"[\u202f\u00a0]", t))
+
+# 1 bis. declare obligatoire : gen.valider refuse un dossier sans les deux plafonds
+for nom, modif in (("absent", lambda x: x.pop("declare")), ("sans initial", lambda x: x["declare"].pop("initial")), ("sans mensuel", lambda x: x["declare"].pop("mensuel"))):
+    cx = copy.deepcopy(c); modif(cx)
+    verifie(f"declare refusé ({nom})", any(e.startswith("declare") for e in __import__("gen").valider(cx)[0]))
 
 # 2. a_terme
 c2 = copy.deepcopy(c); c2["a_terme"] = ["Optimiser ta fiscalité", "Préparer la transmission"]

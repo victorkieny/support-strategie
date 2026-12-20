@@ -80,5 +80,10 @@
   "fiscalite_comptant": 0.2,
   "scpi_reval": 0.005,
   "loyers_taux_simu": 0.055
+ },
+ "declare": {
+  "initial": 16000,
+  "mensuel": 400,
+  "source": "fictif"
  }
 }

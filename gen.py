@@ -74,16 +74,18 @@ def valider(c):
     if ini != c["situation"]["investir"]:
         E.append(f"AV + SCPI + PER (initiaux)" + (" + apport" if fi["retenu"] else "") + f" = {ini} € ≠ épargne à investir {c['situation']['investir']} €")
     dc = c.get("declare")
-    if dc is not None:
-        # montants communiqués par le client à l'audit, affichés sous « Versement initial » et « Versement mensuel » (page 1) : « jusqu'à X € » ; tout champ est optionnel
-        if not isinstance(dc, dict) or set(dc) - {"initial", "mensuel", "source"}:
-            E.append("declare : objet avec initial, mensuel (montants en €) et source (texte, non affiché), tous optionnels")
-        else:
-            nombres = {k: dc[k] for k in ("initial", "mensuel") if k in dc}
-            if any(isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0 for v in nombres.values()):
-                E.append("declare : montants en nombres strictement positifs (champ absent = rien d'affiché)")
-            elif "initial" in dc and ini > dc["initial"]:
-                E.append(f"versement initial retenu ({ini} €) supérieur au montant indiqué par le client à l'audit (declare.initial = {dc['initial']} €) : le document ne peut pas afficher « jusqu'à » un plafond dépassé ; où est l'écart ?")
+    # montants communiqués par le client à l'audit : obligatoires (décision du 20/12/2026, tous les supports). Affichés sous « Versement initial » et « Versement mensuel » (page 1) : « jusqu'à X € »,
+    # et repris comme plafond (capacité d'investissement initial, capacité d'épargne mensuelle) dans le fichier compagnon
+    if dc is None:
+        E.append("declare : obligatoire (declare.initial et declare.mensuel, montants communiqués par le client à l'audit, relevés au R1 ou demandés à Victor) ; declare.source facultatif")
+    elif not isinstance(dc, dict) or set(dc) - {"initial", "mensuel", "source"} or not {"initial", "mensuel"} <= set(dc):
+        E.append("declare : objet avec initial et mensuel (obligatoires, montants en €) et source (texte, non affiché, facultatif)")
+    else:
+        nombres = {k: dc[k] for k in ("initial", "mensuel")}
+        if any(isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0 for v in nombres.values()):
+            E.append("declare : montants en nombres strictement positifs")
+        elif ini > dc["initial"]:
+            E.append(f"versement initial retenu ({ini} €) supérieur au montant indiqué par le client à l'audit (declare.initial = {dc['initial']} €) : le document ne peut pas afficher « jusqu'à » un plafond dépassé ; où est l'écart ?")
     if c["av"].get("role") is not None and c["av"]["role"] not in ROLES_AV:
         E.append(f"av.role : {' ou '.join(ROLES_AV)}, ou champ absent (texte historique « rentabiliser »)")
     if c["scpi"].get("diversification_europe") is not None and not isinstance(c["scpi"]["diversification_europe"], bool):

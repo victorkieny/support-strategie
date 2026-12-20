@@ -89,5 +89,10 @@
     "Camille, le levier du financement",
     "au service d’un patrimoine immobilier."
   ],
-  "page_relais": true
+  "page_relais": true,
+  "declare": {
+    "initial": 27000,
+    "mensuel": 1500,
+    "source": "fictif"
+  }
 }

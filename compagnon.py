@@ -81,13 +81,14 @@ def _deja_en_place(c):
 
 def texte(c, d, version):
     """Contenu du fichier compagnon. c : JSON du client ; d : model.prepare(c) ; version : AAAA-MM-JJ (même date que le pied de page du PDF)."""
-    ini, mens = montants_leviers(d)
+    _, mens = montants_leviers(d)
+    cap_ini, cap_mens = c["declare"]["initial"], c["declare"]["mensuel"]      # plafonds communiqués par le client à l'audit (declare, obligatoire), pas les montants retenus
     prec = c["situation"]["precaution"]
     prec = prec["montant"] if isinstance(prec, dict) else prec
     L = [f"FORMAT: {FORMAT}", f"PASSE: {c['rdv'].get('passe', 'brouillon')}", f"VERSION: {version}",
          f"CLIENT: {slug(c)}", f"NOM_AFFICHE: {c['client']['nom']}", "TUTOIEMENT: oui", ""]
     L += ["KPIS_CONSTAT:", f"Épargne de précaution | {_eur(prec)}", f"Épargne à investir | {_eur(c['situation']['investir'])}",
-          f"Capacité d'épargne mensuelle | {_eur(mens)}/mois", ""]
+          f"Capacité d'épargne mensuelle | {_eur(cap_mens)}/mois", ""]
     L += ["SUPPORTS_EXISTANTS:"] + [f"- {p['libelle']} | {_eur(p['montant'])}" for p in c["situation"].get("composition", [])] + [""]
     L += ["OBJECTIFS:"] + [f"- {o}" for o in c["objectifs"]] + [""]
     L += [f"EFFORT_EPARGNE_MENSUEL_TOTAL: {_eur(mens)}/mois", ""]
@@ -114,7 +115,7 @@ def texte(c, d, version):
     if fin:
         L.append("  bullets: défaut")
     L += _deja_en_place(c) + [""]
-    L += ["BUDGET_CLOTURE:", f"Capacité d'épargne mensuelle : {_eur(mens)}/mois ; Capacité d'investissement initial : {_eur(ini)}"]
+    L += ["BUDGET_CLOTURE:", f"Capacité d'épargne mensuelle : {_eur(cap_mens)}/mois ; Capacité d'investissement initial : {_eur(cap_ini)}"]
     if c.get("a_terme"):
         L += ["", "A_TERME:"] + [f"- {x.strip()}" for x in c["a_terme"]]
     return "\n".join(L) + "\n"

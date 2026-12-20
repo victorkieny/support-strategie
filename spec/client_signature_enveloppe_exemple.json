@@ -90,5 +90,10 @@
   "signe": [
    "scpi"
   ]
+ },
+ "declare": {
+  "initial": 29000,
+  "mensuel": 500,
+  "source": "fictif"
  }
 }
