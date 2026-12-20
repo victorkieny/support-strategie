@@ -1,7 +1,7 @@
 """Test du deck Prez-R2 (<slug>.json, README « Deck Prez-R2 »), clients fictifs de spec/ uniquement.
 Contrôles : structure (mêmes slides que le gabarit, seules les slides dépendantes du client changent) ; KPI du constat (4 compositions) ; supports (disponibilité,
 résidence principale en dernier) ; préconisations (ordre fixe, bullets, variantes SCPI A/B, contrats d'assurance-vie, « déjà en place » en tête) ;
-clôture (brouillon : « À définir », final : montants issus de montants_leviers) ; jeux de valeurs de av-impact-40 ; montantInitial des slides de résilience ;
+clôture (montants identiques en brouillon et en final, issus de montants_leviers) ; slides pédagogiques au tutoiement ; jeux de valeurs de av-impact-40 ; montantInitial des slides de résilience ;
 refus (support inconnu, TMI absente) ; deck non écrit sans a_terme ; une génération complète.
 Usage : python3 tests/test_deck.py"""
 import copy, json, os, sys, tempfile
@@ -41,7 +41,8 @@ dk, d = fabriquer(c)
 S = slides(dk)
 verifie("mêmes slides que le gabarit", [s["id"] for s in dk["slides"]] == [s["id"] for s in gabarit["slides"]], "ids différents")
 dyn = {"constat-demo", "av-resilience", "av-resilience-covid", "av-impact-40", "cloture-reflexion", "cloture-detail"}
-verifie("slides pédagogiques identiques au gabarit", all(S[i] == G[i] for i in G if i not in dyn), str([i for i in G if i not in dyn and S[i] != G[i]]))
+ped = [i for i in G if i not in dyn and i not in deck.SLIDES_PEDAGOGIQUES_TU]
+verifie("slides pédagogiques identiques au gabarit (hors les 4 passées au tutoiement)", all(S[i] == G[i] for i in ped), str([i for i in ped if S[i] != G[i]]))
 verifie("meta", dk["meta"]["client"] == "Alex Martin" and dk["meta"]["date"] == c["rdv"]["date"] and dk["meta"]["chapitres"] == gabarit["meta"]["chapitres"]
         and dk["meta"]["source"] == {"passe": "brouillon", "version": "2026-12-03", "format_deck": deck.FORMAT_DECK}, str(dk["meta"]))
 k = S["constat-demo"]["kpis"]
@@ -56,7 +57,7 @@ verifie("bullets PER : TMI et année", R["preconisations"][0]["bullets"] == ["Im
         "Abonder ce PER en versements programmés + option versements complémentaires fin 2027"], str(R["preconisations"][0]["bullets"]))
 verifie("SCPI variante A (loyers perçus)", R["preconisations"][2]["bullets"][2] == deck.DEFAUTS_PRECOS["scpi_A"])
 verifie("questions", R["preconisations"][1]["questions"] == deck.QUESTIONS and R["preconisations"][3]["questions"] == deck.QUESTIONS_FIN)
-verifie("brouillon : montants à définir", all(p["montant"] == "À définir" for p in D["preconisations"]), str([p["montant"] for p in D["preconisations"]]))
+verifie("brouillon : montants provisoires affichés (pas « À définir »)", all(p["montant"] != "À définir" and p["montant"] for p in D["preconisations"]), str([p["montant"] for p in D["preconisations"]]))
 verifie("budget sur une ligne, plafonds déclarés", R["budget"] == D["budget"] == ["Capacité d'épargne mensuelle : 700 €/mois ; Capacité d'investissement initial : 30 000 €."], str(R["budget"]))
 verifie("à terme", R["aTerme"] == D["aTerme"] == {"label": "À terme", "ligne": True, "bullets": [{"texte": "Optimiser ta fiscalité"}, {"texte": "Épargne de précaution préservée"}]}, str(R["aTerme"]))
 verifie("budget identique sur les deux slides", R["budget"] == D["budget"])
@@ -76,6 +77,30 @@ verifie("final : PER initial + programmé en objet", Df[0]["montant"] == {"initi
 verifie("final : financement = effort du simulateur", Df[3]["montant"] == f"{model.eur(df['fin']['effort']).replace(chr(0x202f), ' ').replace(chr(0xa0), ' ')}/mois", str(Df[3]["montant"]))
 verifie("final : questions de la réflexion inchangées", slides(dkf)["cloture-reflexion"]["preconisations"] == R["preconisations"])
 verifie("meta.source final", dkf["meta"]["source"]["passe"] == "final")
+verifie("brouillon = final : mêmes montants de clôture (seul le pied de page du PDF et meta.source distinguent la passe)", [p["montant"] for p in D["preconisations"]] == [p["montant"] for p in Df])
+
+# slides pédagogiques au tutoiement (décision du 20/12/2026) : conversion exacte, rien d'autre ne change
+SG = slides(dk)
+verifie("tutoiement : lead av-pourquoi et av-synthese", SG["av-pourquoi"]["lead"] == SG["av-synthese"]["lead"] == "Ton épargne reste disponible à tout moment, elle n'est jamais bloquée.", SG["av-pourquoi"]["lead"])
+for i in ("per-mecanisme", "per-mecanisme-tmi45"):
+    verifie(f"tutoiement : principe {i}", [SG[i]["principe"][k] for k in ("a", "b", "resultat")] == ["Montant de ton versement", "Ta TMI", "Ton économie d'impôt"], str(SG[i]["principe"]))
+verifie("tutoiement : aucun vouvoiement dans tout le deck généré", not deck.VOUVOIEMENT.search(json.dumps(dk, ensure_ascii=False)), "")
+verifie("tutoiement : seules les 4 slides pédagogiques diffèrent du gabarit hors slides client", all(
+    SG[i] == G[i] or i in deck.SLIDES_PEDAGOGIQUES_TU or i in ("constat-demo", "av-resilience", "av-resilience-covid", "av-impact-40", "cloture-reflexion", "cloture-detail") for i in G), "")
+try:
+    gabarit_casse = copy.deepcopy(json.load(open(deck.ensure_gabarit(), encoding="utf-8")))
+    [s for s in gabarit_casse["slides"] if s["id"] == "per-mecanisme"][0]["principe"]["a"] = "Votre nouvelle formule"
+    tmp = tempfile.mkdtemp(); gp = os.path.join(tmp, "g.json"); json.dump(gabarit_casse, open(gp, "w", encoding="utf-8"))
+    old = deck.GABARIT; deck.GABARIT = gp
+    try:
+        deck.construire(c, model.prepare(c), "2026-12-03"); refus = False
+    except ValueError:
+        refus = True
+    finally:
+        deck.GABARIT = old
+    verifie("tutoiement : vouvoiement résiduel dans le gabarit → refus (pas de deck silencieusement faux)", refus)
+except Exception as e:
+    verifie("tutoiement : test du refus", False, repr(e))
 
 # 3. compositions des KPI
 c2 = avec_terme(spec("client_sans_financement_sans_per_exemple.json"))

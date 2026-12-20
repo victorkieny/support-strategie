@@ -50,6 +50,16 @@ DEFAUTS_PRECOS = {       # bullets au tutoiement (seul registre supporté) ; <TM
             "Tes revenus SCPI compensent l'effort d'épargne du financement, et améliorent ton profil bancaire"],
 }
 QUESTIONS_FIN = ["Quid de la participation mensuelle ?"]
+# Slides pédagogiques copiées du gabarit, dont le gabarit est au vouvoiement : passées au tutoiement (seul registre supporté, décision du 20/12/2026).
+# Correspondance exacte (le genre compte : « Votre TMI » → « Ta TMI ») ; un vouvoiement résiduel sur ces slides est signalé par avertissements().
+TUTOIEMENT_PEDAGOGIQUE = {
+    "Votre épargne reste disponible à tout moment, elle n'est jamais bloquée.": "Ton épargne reste disponible à tout moment, elle n'est jamais bloquée.",
+    "Montant de votre versement": "Montant de ton versement",
+    "Votre TMI": "Ta TMI",
+    "Votre économie d'impôt": "Ton économie d'impôt",
+}
+SLIDES_PEDAGOGIQUES_TU = ("av-pourquoi", "av-synthese", "per-mecanisme", "per-mecanisme-tmi45")
+VOUVOIEMENT = re.compile(r"\b(vous|votre|vos)\b", re.I)
 LIBELLE_STATUT = "Déjà en place"
 ACCENTS = ["or", "bleu", "or", "bleu"]
 
@@ -137,7 +147,7 @@ def _montant_detail(initial, mensuel):
     return f"{_eur(mensuel)}/mois"
 
 
-def _preconisations(c, d, final):
+def _preconisations(c, d):
     """(reflexion, detail) : listes de préconisations dans l'ordre fixe PER, assurance-vie, SCPI en direct, SCPI en financement, « déjà en place » en tête."""
     lev = c.get("leviers") or {}
     deja = set(compagnon.cles_deja_en_place(c))
@@ -150,7 +160,7 @@ def _preconisations(c, d, final):
             reflexion.append({**base, "statut": statut}); detail.append({**base, "statut": statut})
         else:
             reflexion.append({"nom": nom, "questions": list(questions), "bullets": bullets})
-            detail.append({"nom": nom, "montant": _montant_detail(initial, mensuel) if final else "À définir", "bullets": bullets})
+            detail.append({"nom": nom, "montant": _montant_detail(initial, mensuel), "bullets": bullets})
 
     per, av, scpi = c["per"], c["av"], c["scpi"]
     if per["initial"] + per["mensuel"] > 0:
@@ -167,7 +177,7 @@ def _preconisations(c, d, final):
         ajouter("scpi", "SCPI en direct", DEFAUTS_PRECOS["scpi"] + [DEFAUTS_PRECOS[variante]], scpi["initial"], scpi["mensuel"])
     if c["financement"]["retenu"]:
         reflexion.append({"nom": "SCPI en financement", "questions": list(QUESTIONS_FIN), "bullets": list(DEFAUTS_PRECOS["fin"])})
-        detail.append({"nom": "SCPI en financement", "montant": f"{_eur(d['fin']['effort'])}/mois" if final else "À définir", "bullets": list(DEFAUTS_PRECOS["fin"])})
+        detail.append({"nom": "SCPI en financement", "montant": f"{_eur(d['fin']['effort'])}/mois", "bullets": list(DEFAUTS_PRECOS["fin"])})
     en_tete = lambda L: [p for p in L if "statut" in p] + [p for p in L if "statut" not in p]      # tri stable : « déjà en place » d'abord
     return en_tete(reflexion), en_tete(detail)
 
@@ -203,17 +213,48 @@ def _montant_initial_resilience(c):
     return max(1000, (inv // 5000) * 5000)
 
 
+def _tutoyer_pedagogique(deck):
+    """Passe au tutoiement les slides pédagogiques du gabarit. Refuse (ValueError) si un vouvoiement subsiste : le gabarit a changé, la table
+    TUTOIEMENT_PEDAGOGIQUE est à compléter, jamais de vouvoiement silencieux dans un deck de client tutoyé."""
+    def conv(o):
+        if isinstance(o, str):
+            return TUTOIEMENT_PEDAGOGIQUE.get(o, o)
+        if isinstance(o, dict):
+            return {k: conv(v) for k, v in o.items()}
+        if isinstance(o, list):
+            return [conv(v) for v in o]
+        return o
+    reste = []
+
+    def cherche(o, chemin):
+        if isinstance(o, str):
+            if VOUVOIEMENT.search(o):
+                reste.append(f"{chemin} : {o}")
+        elif isinstance(o, dict):
+            for k, v in o.items():
+                cherche(v, f"{chemin}.{k}")
+        elif isinstance(o, list):
+            for i, v in enumerate(o):
+                cherche(v, f"{chemin}[{i}]")
+    for i, s in enumerate(deck["slides"]):
+        if s["id"] in SLIDES_PEDAGOGIQUES_TU:
+            deck["slides"][i] = conv(s)
+            cherche(deck["slides"][i], s["id"])
+    if reste:
+        raise ValueError("vouvoiement résiduel dans les slides pédagogiques du gabarit (compléter TUTOIEMENT_PEDAGOGIQUE) : " + " | ".join(reste))
+
+
 def construire(c, d, version):
     """Deck complet du client. c : JSON du client ; d : model.prepare(c) ; version : AAAA-MM-JJ (même date que le PDF)."""
     with open(ensure_gabarit(), encoding="utf-8") as f:
         deck = json.load(f)
-    final = c["rdv"].get("passe", "brouillon") == "final"
     deck = copy.deepcopy(deck)
+    _tutoyer_pedagogique(deck)
     deck["meta"]["client"] = c["client"]["nom"]
     deck["meta"]["date"] = c["rdv"]["date"]
     deck["meta"]["source"] = {"passe": c["rdv"].get("passe", "brouillon"), "version": version, "format_deck": FORMAT_DECK}
     mens_total = montants_leviers(d)[1]
-    pre_refl, pre_det = _preconisations(c, d, final)
+    pre_refl, pre_det = _preconisations(c, d)
     for s in deck["slides"]:
         i = s["id"]
         if s["type"] == "constat":
