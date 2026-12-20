@@ -113,8 +113,9 @@ Objet **obligatoire** depuis le 20/12/2026 (tous les supports) : `gen.py` refuse
 | `declare.initial` | nombre > 0 (€), obligatoire | refus si absent, ou si le versement initial retenu (AV + SCPI + PER + apport) le dépasse |
 | `declare.mensuel` | nombre > 0 (€), obligatoire | refus si absent ; refus par `main()` après préparation si le versement mensuel affiché (financement compris) le dépasse |
 | `declare.source` | texte, facultatif | jamais affiché, jamais contrôlé |
+| `declare.hors_financement` | booléen, facultatif (défaut `false`) | `true` : le plafond `declare.mensuel` a été communiqué à l'audit sans l'effort du financement ; `gen.py` le compare au versement mensuel affiché hors effort du financement (le montant affiché en page 1 reste, lui, financement compris). Refus si ce n'est pas un booléen, ou si `true` sans financement retenu. Test : `tests/test_declare.py` |
 
-`declare` doit être un objet, sans autre clé ; un montant doit être un nombre strictement positif (booléen refusé). Les 14 modèles de `spec/` portent un `declare` fictif (`source` = « fictif »). Test : `tests/test_declare.py`.
+`declare` doit être un objet, sans autre clé que `initial`, `mensuel`, `source` et `hors_financement` ; un montant doit être un nombre strictement positif (booléen refusé). Les 14 modèles de `spec/` portent un `declare` fictif (`source` = « fictif »). Test : `tests/test_declare.py`.
 
 ### Hypothèses (`hypotheses`)
 À ne jamais renseigner : les valeurs sont fixes (`model.HYP_DEFAUT`), jamais surchargées par client. Les écrire à l'identique est accepté.

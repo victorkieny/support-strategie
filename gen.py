@@ -78,8 +78,10 @@ def valider(c):
     # et repris comme plafond (capacité d'investissement initial, capacité d'épargne mensuelle) dans le fichier compagnon
     if dc is None:
         E.append("declare : obligatoire (declare.initial et declare.mensuel, montants communiqués par le client à l'audit, relevés au R1 ou demandés à Victor) ; declare.source facultatif")
-    elif not isinstance(dc, dict) or set(dc) - {"initial", "mensuel", "source"} or not {"initial", "mensuel"} <= set(dc):
-        E.append("declare : objet avec initial et mensuel (obligatoires, montants en €) et source (texte, non affiché, facultatif)")
+    elif not isinstance(dc, dict) or set(dc) - {"initial", "mensuel", "source", "hors_financement"} or not {"initial", "mensuel"} <= set(dc):
+        E.append("declare : objet avec initial et mensuel (obligatoires, montants en €), source (texte, non affiché, facultatif) et hors_financement (booléen, facultatif)")
+    elif "hors_financement" in dc and (not isinstance(dc["hors_financement"], bool) or (dc["hors_financement"] and not fi["retenu"])):
+        E.append("declare.hors_financement : booléen, et true seulement avec un financement retenu (le plafond mensuel de l'audit n'incluait pas l'effort du financement)")
     else:
         nombres = {k: dc[k] for k in ("initial", "mensuel")}
         if any(isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0 for v in nombres.values()):
@@ -323,9 +325,12 @@ def main():
     dm = (c.get("declare") or {}).get("mensuel")
     if dm is not None:
         mens = montants_leviers(d)[1]
+        hors = bool(c["declare"].get("hors_financement"))
+        if hors:
+            mens -= d["fin"]["effort"]       # plafond de l'audit communiqué hors financement (declare.hors_financement) : l'effort du financement n'est pas comparé
         if mens > dm:
             print("ÉCHEC — corriger avant génération :")
-            print(f"  ✗ versement mensuel affiché page 1 ({mens} €, financement compris) supérieur au montant indiqué par le client à l'audit (declare.mensuel = {dm} €) : où est l'écart ?")
+            print(f"  ✗ versement mensuel affiché page 1 ({mens} €, {'financement exclu' if hors else 'financement compris'}) supérieur au montant indiqué par le client à l'audit (declare.mensuel = {dm} €) : où est l'écart ?")
             sys.exit(1)
     if d.get("reinv_apres_sans_effet"):
         print("  ! scpi.reinvestir_loyers = apres_autofinancement : l'équilibre (loyers qui couvrent le financement) n'est jamais atteint pendant le financement ; "

@@ -67,6 +67,35 @@ with tempfile.TemporaryDirectory() as tmp:
     if r.returncode != 0 or not pdf or "jusqu’à27000€" not in page1(pdf):
         ko["égalité acceptée"] = (r.stdout + r.stderr)[-300:]
 
+# declare.hors_financement : plafond mensuel de l'audit communiqué hors financement (demande du 20/12/2026), comparé sans l'effort du financement
+cf = json.load(open(os.path.join(RACINE, "spec", "client_reinvest_apres_exemple.json"), encoding="utf-8"))
+dcf = model.prepare(cf, version="20/12/2026")
+mens_tot = model.montants_leviers(dcf)[1]
+mens_hors = mens_tot - dcf["fin"]["effort"]
+if dcf["fin"]["effort"] <= 0:
+    ko["hors_financement : effort du financement nul dans le modèle de test"] = dcf["fin"]["effort"]
+else:
+    cas = {
+        "refus sans l'option": ({"mensuel": mens_hors}, 1, "versement mensuel affiché"),
+        "accepté avec l'option": ({"mensuel": mens_hors, "hors_financement": True}, 0, None),
+        "refus si le hors-financement dépasse": ({"mensuel": mens_hors - 1, "hors_financement": True}, 1, "financement exclu"),
+        "refus option non booléenne": ({"mensuel": mens_hors, "hors_financement": "oui"}, 1, "declare.hors_financement"),
+    }
+    for nom, (maj, code, frag) in cas.items():
+        c = copy.deepcopy(cf)
+        c["declare"].update(maj)
+        with tempfile.TemporaryDirectory() as tmp:
+            r, pdf = gen(c, tmp)
+            if (r.returncode != 0) != bool(code) or (frag and frag not in r.stdout):
+                ko[f"hors_financement « {nom} »"] = (r.stdout + r.stderr)[-300:]
+    c = copy.deepcopy(base)
+    c["declare"]["hors_financement"] = True       # base sans financement retenu : option refusée
+    if json.load(open(SPEC, encoding="utf-8"))["financement"]["retenu"] is False:
+        with tempfile.TemporaryDirectory() as tmp:
+            r, pdf = gen(c, tmp)
+            if r.returncode == 0 or "declare.hors_financement" not in r.stdout:
+                ko["hors_financement sans financement"] = (r.stdout + r.stderr)[-300:]
+
 import engine
 print("OK" if not ko else f"ÉCART : {ko}")
 print(engine.etat_simulateurs(os.path.join(ICI, "SIMULATEUR_VALIDE")))
