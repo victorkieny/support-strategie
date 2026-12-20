@@ -6,7 +6,7 @@ import re, unicodedata
 
 from model import ROLES_AV, eur, montants_leviers
 
-FORMAT = 1          # à incrémenter à tout changement de syntaxe du fichier ; Prez-R2 s'arrête s'il ne connaît pas la valeur
+FORMAT = 2          # à incrémenter à tout changement de syntaxe du fichier ; Prez-R2 s'arrête s'il ne connaît pas la valeur
 ENVELOPPES = (("per", "PER"), ("av", "Assurance-vie"), ("scpi", "SCPI en direct"))      # ordre d'affichage fixe de la slide de clôture
 SLUG_OK = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
@@ -87,8 +87,17 @@ def texte(c, d, version):
     prec = prec["montant"] if isinstance(prec, dict) else prec
     L = [f"FORMAT: {FORMAT}", f"PASSE: {c['rdv'].get('passe', 'brouillon')}", f"VERSION: {version}",
          f"CLIENT: {slug(c)}", f"NOM_AFFICHE: {c['client']['nom']}", "TUTOIEMENT: oui", ""]
-    L += ["KPIS_CONSTAT:", f"Épargne de précaution | {_eur(prec)}", f"Épargne à investir | {_eur(c['situation']['investir'])}",
-          f"Capacité d'épargne mensuelle | {_eur(cap_mens)}/mois", ""]
+    inv = c["situation"]["investir"]
+    lev = c.get("leviers") or {}
+    kpis = ["KPIS_CONSTAT:", f"Épargne de précaution | {_eur(prec)}",
+            f"Épargne disponible | {_eur(prec + inv)}",                     # précaution + épargne à investir (décision du 20/12/2026) ; ignore PEA, PER et assurance-vie existante
+            f"Épargne à investir | {_eur(inv)}",
+            f"Capacité d'épargne mensuelle | {_eur(cap_mens)}/mois"]
+    if c["per"]["initial"] + c["per"]["mensuel"] > 0 and "impot_annee" in lev:       # année des revenus = année de paiement − 1 (comme le levier du PDF)
+        kpis.append(f"Impôt sur le revenu {int(lev['annee_impot']) - 1} | {_eur(lev['impot_annee'])}")
+    if c["financement"]["retenu"]:
+        kpis.append(f"Capacité de financement | {_eur(lev['capacite_mensualite'])}/mois")
+    L += kpis + [""]
     L += ["SUPPORTS_EXISTANTS:"] + [f"- {p['libelle']} | {_eur(p['montant'])}" for p in c["situation"].get("composition", [])] + [""]
     L += ["OBJECTIFS:"] + [f"- {o}" for o in c["objectifs"]] + [""]
     L += [f"EFFORT_EPARGNE_MENSUEL_TOTAL: {_eur(mens)}/mois", ""]

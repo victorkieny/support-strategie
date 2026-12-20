@@ -133,7 +133,7 @@ Contrat entre ce générateur (qui l'écrit) et le moteur de présentation Prez-
 
 - **Où** : à côté du PDF, dans `--out`, sous le nom `strategie-<slug>.txt`. Donnée client : jamais dans git (`out/*.txt` et `strategie-*.txt` sont ignorés), jamais dans Notion.
 - **Syntaxe** : texte brut UTF-8, blocs séparés par une ligne vide, chaque bloc introduit par `CLE:`. Montants en espaces simples (pas d'insécables), tout montant mensuel suffixé `/mois`, arrondis du PDF.
-- **Version du format** : `FORMAT: 1`. Tout changement de syntaxe incrémente `compagnon.FORMAT` ; un lecteur qui ne connaît pas la valeur s'arrête au lieu de deviner.
+- **Version du format** : `FORMAT: 2`. Tout changement de syntaxe ou de sens d'une valeur incrémente `compagnon.FORMAT` ; un lecteur qui ne connaît pas la valeur s'arrête au lieu de deviner. Historique : 2 (20/12/2026) = les deux « capacités » (`KPIS_CONSTAT`, `BUDGET_CLOTURE`) deviennent les plafonds `declare` au lieu des montants retenus, et `KPIS_CONSTAT` porte les valeurs brutes de la slide constat ; 1 = version initiale (17/12/2026).
 
 | Clé | Contenu et règle de dérivation |
 |---|---|
@@ -141,7 +141,7 @@ Contrat entre ce générateur (qui l'écrit) et le moteur de présentation Prez-
 | `CLIENT` | slug : nom de famille puis prénom, minuscules, sans accents, tirets (« Alex Martin » devient `martin-alex`). Le nom de famille est ce qui suit `client.prenoms[0]` dans `client.nom` ; sinon, ou pour forcer une forme, `client.slug` ; refus si indéterminé |
 | `NOM_AFFICHE` | `client.nom` tel quel (avec accents) : la forme à afficher sur les slides |
 | `TUTOIEMENT` | `oui` (seul registre supporté) |
-| `KPIS_CONSTAT` | 3 lignes `libellé \| valeur` : épargne de précaution (`situation.precaution`), épargne à investir (`situation.investir`), capacité d'épargne mensuelle = `declare.mensuel`, le plafond communiqué par le client à l'audit (et non le versement mensuel retenu, voir `EFFORT_EPARGNE_MENSUEL_TOTAL`) |
+| `KPIS_CONSTAT` | lignes `libellé \| valeur`, valeurs brutes de la slide constat (Prez-R2 en compose 3 ou 4 KPI) : épargne de précaution (`situation.precaution`) ; **épargne disponible** = précaution + épargne à investir (définition du 20/12/2026 : ignore PEA, PER et assurance-vie existante) ; épargne à investir (`situation.investir`) ; capacité d'épargne mensuelle = `declare.mensuel`, le plafond communiqué par le client à l'audit, et non le versement mensuel retenu (voir `EFFORT_EPARGNE_MENSUEL_TOTAL`) ; **si PER** (initial + mensuel > 0) et `leviers.impot_annee` : `Impôt sur le revenu <leviers.annee_impot − 1> \| <leviers.impot_annee>` (année des revenus, comme le levier du PDF) ; **si financement retenu** : `Capacité de financement \| <leviers.capacite_mensualite>/mois`. Les deux dernières lignes sont absentes quand elles ne s'appliquent pas |
 | `SUPPORTS_EXISTANTS` | `situation.composition`, une ligne `- libellé \| montant` par poste, dans l'ordre du JSON |
 | `OBJECTIFS` | `objectifs`, mot pour mot, même ordre |
 | `EFFORT_EPARGNE_MENSUEL_TOTAL` | `model.montants_leviers(d)[1]` : versements mensuels AV + SCPI + PER, plus l'effort du financement quand il est retenu ; carte « Versement mensuel » de la page 1. Ce n'est ni l'« effort réel mensuel » de la page 4, ni `leviers.capacite_mensualite` |
