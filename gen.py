@@ -344,21 +344,20 @@ def main():
     if E2:
         print("ÉCHEC contrôles PDF :"); [print("  ✗ " + e) for e in E2]; sys.exit(1)
     fichier_deck = os.path.join(a.out, f"{compagnon.slug(c)}.json")       # deck Prez-R2 : mêmes passe et date que le PDF (README, « Deck Prez-R2 »)
-    if c.get("a_terme"):        # le moteur plante sans bloc « À terme » : pas de deck tant que a_terme n'est pas renseigné
-        try:
-            deck.ecrire(c, d, jour, fichier_deck)
-        except ValueError as e:      # gabarit Prez-R2 modifié (vouvoiement résiduel) : le PDF reste produit, le deck non
-            print("  ! deck NON écrit : " + str(e))
+    deck_ecrit = True
+    try:
+        deck.ecrire(c, d, jour, fichier_deck)
+    except ValueError as e:          # gabarit Prez-R2 modifié (vouvoiement résiduel) : le PDF reste produit, le deck non
+        deck_ecrit = False
+        print("  ! deck NON écrit : " + str(e))
     for w in deck.avertissements(c): print("  ! " + w)
     fichier = os.path.join(a.out, f"strategie-{compagnon.slug(c)}.txt")       # fichier compagnon pour Prez-R2 (README) : mêmes passe et date que le PDF
     with open(fichier, "w", encoding="utf-8") as f:
         f.write(compagnon.texte(c, d, jour))
     print("OK  " + pdf)
     print("OK  " + fichier)
-    if c.get("a_terme"):
+    if deck_ecrit:
         print("OK  " + fichier_deck)
-    if not c.get("a_terme"):
-        print("  ! a_terme absent : le fichier compagnon n'a pas de bloc A_TERME (futures préconisations, hors PDF) ; à demander à Victor avant de le remettre à Prez-R2")
 
 
 if __name__ == "__main__":

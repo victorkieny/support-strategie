@@ -101,8 +101,6 @@ def avertissements(c):
     W = []
     if len(c["situation"].get("composition", [])) > SEUIL_LIGNES_SUPPORTS:
         W.append(f"deck : plus de {SEUIL_LIGNES_SUPPORTS} supports en page constat : règle 4bis de Prez-R2 (ne garder que le type de support, pas l'établissement) à appliquer si la slide déborde")
-    if not c.get("a_terme"):
-        W.append("deck NON écrit : a_terme absent (le moteur Prez-R2 ne sait pas afficher la clôture sans bloc « À terme ») ; poser la question a_terme à Victor, puis régénérer")
     return W
 
 
@@ -126,7 +124,7 @@ def _kpis(c):
     if c["financement"]["retenu"]:
         complements.append(("Capacité de financement", f"{_eur(lev['capacite_mensualite'])}/mois"))
     if complements:
-        liste = [("Épargne disponible hors épargne de précaution", _eur(inv)), ("Capacité d'épargne mensuelle", mens)] + complements
+        liste = [("Épargne disponible\n(hors épargne de précaution)", _eur(inv)), ("Capacité d'épargne mensuelle", mens)] + complements
     else:
         liste = [("Épargne de précaution", _eur(prec)), ("Épargne disponible", _eur(prec + inv)), ("Capacité d'épargne mensuelle", mens)]
     return [{"label": l, "valeur": v, "accent": ACCENTS[i]} for i, (l, v) in enumerate(liste)]
@@ -188,16 +186,17 @@ def nb_etats_constat(supports, kpis):
     return 2 + len(supports) + len(kpis)
 
 
-def nb_etats(slide_type, precos):
+def nb_etats(slide_type, precos, avec_a_terme=False):
     """Nombre d'états (clics) d'une slide de clôture, calculé comme le moteur (js/slides/cloture-reflexion.js et cloture-detail.js) : état 0 = titre et budget,
-    puis par préconisation un état pour le nom, un par puce et (réflexion seulement, hors « déjà en place ») un par question, puis un état « À terme ».
+    puis par préconisation un état pour le nom, un par puce et (réflexion seulement, hors « déjà en place ») un par question, puis, seulement si le bloc
+    « À terme » existe (optionnel depuis le 20/12/2026), un état de plus.
     Le JSON doit porter exactement ce nombre dans `states` : trop peu, les dernières lignes ne s'affichent jamais ; trop, des clics à vide."""
     n = 1
     for p in precos:
         n += 1 + len(p.get("bullets", []))
         if slide_type == "cloture-reflexion" and "statut" not in p:
             n += len(p.get("questions", []))
-    return n + 1
+    return n + (1 if avec_a_terme else 0)
 
 
 def _budget(c):
@@ -273,8 +272,8 @@ def construire(c, d, version):
         elif i in ("cloture-reflexion", "cloture-detail"):
             s["budget"] = _budget(c)
             s["preconisations"] = pre_refl if i == "cloture-reflexion" else pre_det
-            s["states"] = [{} for _ in range(nb_etats(i, s["preconisations"]))]
             at = _a_terme(c)
+            s["states"] = [{} for _ in range(nb_etats(i, s["preconisations"], at is not None))]
             if at is not None:
                 s["aTerme"] = at
             else:

@@ -2,7 +2,7 @@
 Contrôles : structure (mêmes slides que le gabarit, seules les slides dépendantes du client changent) ; KPI du constat (4 compositions) ; supports (disponibilité,
 résidence principale en dernier) ; préconisations (ordre fixe, bullets, variantes SCPI A/B, contrats d'assurance-vie, « déjà en place » en tête) ;
 clôture (montants identiques en brouillon et en final, issus de montants_leviers) ; slides pédagogiques au tutoiement ; jeux de valeurs de av-impact-40 ; montantInitial des slides de résilience ;
-refus (support inconnu, TMI absente) ; deck non écrit sans a_terme ; une génération complète.
+refus (support inconnu, TMI absente) ; deck écrit sans bloc « À terme » quand a_terme est absent (optionnel depuis le 20/12/2026) ; une génération complète.
 Usage : python3 tests/test_deck.py"""
 import copy, json, os, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -46,7 +46,7 @@ verifie("slides pédagogiques identiques au gabarit (hors les 4 passées au tuto
 verifie("meta", dk["meta"]["client"] == "Alex Martin" and dk["meta"]["date"] == c["rdv"]["date"] and dk["meta"]["chapitres"] == gabarit["meta"]["chapitres"]
         and dk["meta"]["source"] == {"passe": "brouillon", "version": "2026-12-03", "format_deck": deck.FORMAT_DECK}, str(dk["meta"]))
 k = S["constat-demo"]["kpis"]
-verifie("kpis : 4 avec impôt et financement", [x["label"] for x in k] == ["Épargne disponible hors épargne de précaution", "Capacité d'épargne mensuelle", "Impôt sur le revenu 2026", "Capacité de financement"]
+verifie("kpis : 4 avec impôt et financement", [x["label"] for x in k] == ["Épargne disponible\n(hors épargne de précaution)", "Capacité d'épargne mensuelle", "Impôt sur le revenu 2026", "Capacité de financement"]
         and [x["valeur"] for x in k] == ["27 000 €", "700 €/mois", "6 240 €", "700 €/mois"], str(k))
 verifie("kpis : plafond déclaré, pas le montant retenu", k[1]["valeur"] == f"{c['declare']['mensuel']} €/mois".replace(f"{c['declare']['mensuel']}", "700"), k[1]["valeur"])
 verifie("supports", [(x["nom"], x["montant"], x["horizon"]) for x in S["constat-demo"]["supports"]] == [("Livret A", 15000, "disponible"), ("LDDS", 12000, "disponible"), ("PEA", 15000, "5 ans")], str(S["constat-demo"]["supports"]))
@@ -64,12 +64,12 @@ verifie("budget identique sur les deux slides", R["budget"] == D["budget"])
 verifie("bullets identiques sur les deux slides", [p["bullets"] for p in R["preconisations"]] == [p["bullets"] for p in D["preconisations"]])
 
 # nombre d'états des slides de clôture : la formule reproduit le gabarit (3 préconisations) et le moteur atteint bien « À terme »
-verifie("états : formule = gabarit (réflexion)", deck.nb_etats("cloture-reflexion", G["cloture-reflexion"]["preconisations"]) == len(G["cloture-reflexion"]["states"]), str(len(G["cloture-reflexion"]["states"])))
+verifie("états : formule = gabarit (réflexion)", deck.nb_etats("cloture-reflexion", G["cloture-reflexion"]["preconisations"], "aTerme" in G["cloture-reflexion"]) == len(G["cloture-reflexion"]["states"]), str(len(G["cloture-reflexion"]["states"])))
 Gc = G["constat-demo"]
 verifie("états constat : formule = gabarit (5 supports, 3 KPI)", deck.nb_etats_constat(Gc["supports"], Gc["kpis"]) == len(Gc["states"]), f"{len(Gc['states'])}")
 verifie("états constat : deck du client", len(S["constat-demo"]["states"]) == 2 + len(S["constat-demo"]["supports"]) + len(S["constat-demo"]["kpis"]), str(len(S["constat-demo"]["states"])))
-verifie("états : formule = gabarit (détail)", deck.nb_etats("cloture-detail", G["cloture-detail"]["preconisations"]) == len(G["cloture-detail"]["states"]), str(len(G["cloture-detail"]["states"])))
-verifie("états : deck du client", len(R["states"]) == deck.nb_etats("cloture-reflexion", R["preconisations"]) and len(D["states"]) == deck.nb_etats("cloture-detail", D["preconisations"]))
+verifie("états : formule = gabarit (détail)", deck.nb_etats("cloture-detail", G["cloture-detail"]["preconisations"], "aTerme" in G["cloture-detail"]) == len(G["cloture-detail"]["states"]), str(len(G["cloture-detail"]["states"])))
+verifie("états : deck du client", len(R["states"]) == deck.nb_etats("cloture-reflexion", R["preconisations"], True) and len(D["states"]) == deck.nb_etats("cloture-detail", D["preconisations"], True))
 verifie("états : plus nombreux avec 4 préconisations que le gabarit", len(D["states"]) > len(G["cloture-detail"]["states"]), f"{len(D['states'])} / {len(G['cloture-detail']['states'])}")
 
 # 2. passe finale : montants issus de montants_leviers / du JSON, jamais recalculés
@@ -113,10 +113,10 @@ verifie("kpis sans impôt ni financement : précaution, disponible, mensuelle", 
         and k2[1]["valeur"].replace(" ", "") == f"{prec + c2['situation']['investir']}€", str(k2))
 c3 = avec_terme(spec("client_sans_per_exemple.json"))
 k3 = slides(fabriquer(c3)[0])["constat-demo"]["kpis"]
-verifie("kpis avec financement seul : 3 KPI", [x["label"] for x in k3] == ["Épargne disponible hors épargne de précaution", "Capacité d'épargne mensuelle", "Capacité de financement"], str(k3))
+verifie("kpis avec financement seul : 3 KPI", [x["label"] for x in k3] == ["Épargne disponible\n(hors épargne de précaution)", "Capacité d'épargne mensuelle", "Capacité de financement"], str(k3))
 c4 = avec_terme(spec("client_sans_financement_exemple.json"))
 S4 = slides(fabriquer(c4)[0])
-verifie("kpis avec impôt seul : 3 KPI", [x["label"] for x in S4["constat-demo"]["kpis"]] == ["Épargne disponible hors épargne de précaution", "Capacité d'épargne mensuelle", "Impôt sur le revenu 2026"], str(S4["constat-demo"]["kpis"]))
+verifie("kpis avec impôt seul : 3 KPI", [x["label"] for x in S4["constat-demo"]["kpis"]] == ["Épargne disponible\n(hors épargne de précaution)", "Capacité d'épargne mensuelle", "Impôt sur le revenu 2026"], str(S4["constat-demo"]["kpis"]))
 verifie("sans financement : pas de préconisation de financement", "SCPI en financement" not in [p["nom"] for p in S4["cloture-reflexion"]["preconisations"]])
 
 # 4. contrats d'assurance-vie multiples : une préconisation par contrat, rôle en seul bullet
@@ -156,7 +156,7 @@ c12 = copy.deepcopy(c); c12["situation"]["composition"].append({"libelle": "Rés
 sup = slides(fabriquer(c12)[0])["constat-demo"]["supports"]
 verifie("résidence principale en dernier, sans horizon", sup[-1]["nom"] == "Résidence principale" and sup[-1]["horizon"] == "", str(sup))
 
-# 8. génération complète : le deck est écrit à côté du PDF, JSON valide ; sans a_terme, pas de deck
+# 8. génération complète : le deck est écrit à côté du PDF, JSON valide ; sans a_terme, deck sans « À terme »
 with tempfile.TemporaryDirectory() as tmp:
     r, pdf = lancer_gen(c, tmp)
     sortie = os.path.join(tmp, "out")
@@ -167,7 +167,13 @@ with tempfile.TemporaryDirectory() as tmp:
 with tempfile.TemporaryDirectory() as tmp:
     c13 = spec("client_exemple.json")
     r, pdf = lancer_gen(c13, tmp)
-    verifie("sans a_terme : PDF produit, deck non écrit, avertissement", r.returncode == 0 and pdf and not os.path.exists(os.path.join(tmp, "out", "martin-alex.json")) and "deck NON écrit" in r.stdout, r.stdout[-300:])
+    f13 = os.path.join(tmp, "out", "martin-alex.json")
+    verifie("sans a_terme (cas normal) : PDF et deck écrits, aucun avertissement a_terme", r.returncode == 0 and pdf and os.path.exists(f13) and "a_terme" not in r.stdout, r.stdout[-300:])
+    if os.path.exists(f13):
+        S13 = slides(json.load(open(f13, encoding="utf-8")))
+        verifie("sans a_terme : pas de bloc « À terme » sur les deux clôtures", all("aTerme" not in S13[i] for i in ("cloture-reflexion", "cloture-detail")))
+        verifie("sans a_terme : états sans le dernier clic « À terme »", all(len(S13[i]["states"]) == deck.nb_etats(i, S13[i]["preconisations"], False) for i in ("cloture-reflexion", "cloture-detail")),
+                str([len(S13[i]["states"]) for i in ("cloture-reflexion", "cloture-detail")]))
 
 if ko:
     for n, v in ko.items():
