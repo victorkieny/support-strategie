@@ -898,12 +898,13 @@ def relais_chart(R):
     """Mensualité du financement (ligne) face aux loyers perçus par mois : une colonne par année (le simulateur raisonne par année, aucune interpolation
     entre deux années). Bas : SCPI en financement ; empilé : SCPI en direct ; effort restant entre le total et la mensualité ; colonne de l'année N
     (première année où les loyers couvrent la mensualité) encadrée."""
-    rows, mens, N = R["rows"], R["mens"], R["N"]
+    rows, mens, N, dep = R["rows"], R["mens"], R["N"], R.get("depart")
     W, H, L, B, T = 620, 430, 14, 34, 52
     X0, X1, Y0, Y1 = L, W - 14, H - B, T
     D = len(rows)
-    ymax = max(mens, max(r["total"] for r in rows)) * 1.10
-    X = lambda t: X0 + t / D * (X1 - X0)                     # t : fin de l'année t (année y = intervalle [y-1, y])
+    off = 1.4 if dep else 0                                  # colonne « Départ » (1er mois) : une colonne + un intervalle avant l'année 1
+    ymax = max([mens] + [r["total"] for r in rows] + ([dep["total"]] if dep else [])) * 1.10
+    X = lambda t: X0 + t / (D + off) * (X1 - X0)             # t en largeurs de colonne ; année y = intervalle [off+y-1, off+y], « Départ » = [0, 1]
     Y = lambda v: Y0 - v / ymax * (Y0 - Y1)
     t = lambda x, y, s, col=C["text"], sz=11, w=600, a="middle": f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="{a}" fill="{col}" font-size="{sz}" font-weight="{w}" font-family="Inter">{s}</text>'
     out = f'<line x1="{X0}" y1="{Y0}" x2="{X1}" y2="{Y0}" stroke="{C["line"]}"/>'
@@ -921,8 +922,8 @@ def relais_chart(R):
         out += t(x + 16, ly + 9, lab, C["text"], 10.5, 600, "start")
         x += larg + 18
     ym = Y(mens)
-    for r in rows:                                           # une colonne par année : loyers financés, loyers directs, effort restant
-        y = r["annee"]; xa, xb = X(y - 1), X(y)
+    cols = ([(dep, X(0), X(1))] if dep else []) + [(r, X(off + r["annee"] - 1), X(off + r["annee"])) for r in rows]
+    for r, xa, xb in cols:                                   # une colonne par année (précédée de « Départ ») : loyers financés, loyers directs, effort restant
         h_fin = Y0 - Y(r["fin"]); h_tot = Y0 - Y(r["total"])
         out += f'<rect x="{xa:.1f}" y="{Y(r["fin"]):.1f}" width="{xb - xa + .4:.1f}" height="{h_fin:.1f}" fill="{C["lev"]}" fill-opacity=".85"/>'
         if r["dir"] > 0.0001:
@@ -930,20 +931,22 @@ def relais_chart(R):
         if r["total"] < mens:
             out += f'<rect x="{xa:.1f}" y="{ym:.1f}" width="{xb - xa + .4:.1f}" height="{Y(r["total"]) - ym:.1f}" fill="{C["tan"]}" fill-opacity=".38"/>'
     out += f'<line x1="{X0}" y1="{ym:.1f}" x2="{X1}" y2="{ym:.1f}" stroke="{C["text"]}" stroke-width="1.6" stroke-dasharray="5 3"/>'
-    efforts = [r for r in rows if round(r["effort"]) > 0]    # années où il reste un effort (avant l'année N) : un montant au-dessus de chaque colonne (€/mois)
-    out += t(X1, ym - (20 if (efforts and rows[-1] in efforts) else 7), f"Mensualité {eur(round(mens))}", C["text"], 11, 700, "end")
+    efforts = [(r, xa, xb) for r, xa, xb in cols if round(r["effort"]) > 0]    # colonnes où il reste un effort (« Départ » et années avant N) : un montant au-dessus de chaque colonne (€/mois)
+    out += t(X1, ym - (20 if (efforts and efforts[-1][0] is rows[-1]) else 7), f"Mensualité {eur(round(mens))}", C["text"], 11, 700, "end")
     rD = rows[-1]
-    for r in efforts:
-        out += t((X(r["annee"] - 1) + X(r["annee"])) / 2, ym - 6, f"{round(r['effort'])}", C["tan"], 9.5 if D > 20 else 10.5, 700)
+    for r, xa, xb in efforts:
+        out += t((xa + xb) / 2, ym - 6, f"{round(r['effort'])}", C["tan"], 9.5 if D > 20 else 10.5, 700)
     out += t(X1, Y(rD["total"]) - 8, eur(round(rD["total"])), C["text"], 11, 700, "end")
     if N:                                                    # colonne de l'année N : première année où les loyers couvrent la mensualité
-        xa, xb = X(N - 1), X(N)
+        xa, xb = X(off + N - 1), X(off + N)
         out += f'<rect x="{xa:.1f}" y="{Y(rows[N - 1]["total"]):.1f}" width="{xb - xa:.1f}" height="{Y0 - Y(rows[N - 1]["total"]):.1f}" fill="none" stroke="{C["text"]}" stroke-width="1.8"/>'
         out += t((xa + xb) / 2, Y0 + 30, f"{N}<tspan dy='-4' font-size='8'>e</tspan><tspan dy='4'> année</tspan>", C["text"], 11, 700)
+    if dep:                                                  # axe : « Départ » sous sa colonne (l'étiquette « 1 an » serait collée : elle est omise)
+        out += t((X(0) + X(1)) / 2, Y0 + 16, "Départ", C["muted"], 10.5)
     for y in sorted(set([1, D] + list(range(5, D, 5)))):     # axe : centre de l'année y
-        if N and abs(y - N) <= 1 and y not in (1, D):
+        if (N and abs(y - N) <= 1 and y not in (1, D)) or (dep and y == 1):
             continue
-        out += t(X(y - 0.5), Y0 + 16, f"{y}\u00a0{'an' if y == 1 else 'ans'}", C["muted"], 10.5)
+        out += t(X(off + y - 0.5), Y0 + 16, f"{y}\u00a0{'an' if y == 1 else 'ans'}", C["muted"], 10.5)
     return f'<svg width="{W}" height="{H}" viewBox="0 0 {W} {H}" shape-rendering="crispEdges">{out}</svg>'
 
 
@@ -952,7 +955,7 @@ def page_relais(d):
     rows, mens, N = R["rows"], R["mens"], R["N"]
     D = len(rows)
     hsd = d["has_sd"] and any(r["dir"] > 0.0001 for r in rows)
-    e1, eD = round(rows[0]["effort"]), round(rows[-1]["effort"])
+    e1, eD = round((R.get("depart") or rows[0])["effort"]), round(rows[-1]["effort"])     # effort de départ : celui du 1er mois (pages 3, 4, 6), pas celui de fin d'année 1
     scpi_pl = "tes SCPI" if d["has_sd"] else "ta SCPI"
     if N:
         lead = (f"Chaque année, les loyers de {scpi_pl} augmentent alors que la mensualité reste la même. À partir de la {N}<sup>e</sup>&nbsp;année, "

@@ -228,7 +228,15 @@ def relais(d):
         tot = a["loyer_mois"] + a["rev_dist_mois"]
         rows.append(dict(annee=a["annee"], fin=a["loyer_mois"], dir=a["rev_dist_mois"], total=tot,
                          effort=max(mens - tot, 0.0), effort_fin=max(mens - a["loyer_mois"], 0.0)))
-    return dict(mens=mens, rows=rows, N=r["annee_autofinancement"])
+    # Colonne « Départ » (1er mois du financement, avant tout loyer de la SCPI en direct) : sans elle, la colonne « 1 an » reprend le loyer
+    # de la SCPI en direct calculé sur le capital de FIN d'année 1 (convention du simulateur) et ne retrouve pas l'effort du 1er mois (pages 3, 4, 6).
+    # Loyer de la SCPI financée du 1er mois = valeur du simulateur (loyer_mois1) ; absente quand aucun loyer direct n'est perçu en année 1
+    # (elle serait identique à la colonne « 1 an »).
+    depart = None
+    if rows and rows[0]["dir"] > 0.0001:
+        loy1 = r["loyer_mois1"]
+        depart = dict(annee=0, fin=loy1, dir=0.0, total=loy1, effort=max(mens - loy1, 0.0), effort_fin=max(mens - loy1, 0.0))
+    return dict(mens=mens, rows=rows, N=r["annee_autofinancement"], depart=depart)
 
 
 HORIZONS_EFFORT = (5, 10, 15)    # page 4 : 1er mois, puis dans 5, 10 et 15 ans (indépendant des horizons de la page 5)

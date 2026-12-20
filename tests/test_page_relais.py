@@ -8,7 +8,7 @@ import copy, json, os, subprocess, sys, tempfile
 ICI = os.path.dirname(os.path.abspath(__file__))
 RACINE = os.path.join(ICI, "..")
 sys.path.insert(0, RACINE)
-import model
+import model, build
 from gen import valider
 
 def charge(nom):
@@ -46,6 +46,16 @@ for r in R["rows"]:
 if any(r["effort"] > 0 for r in R["rows"] if r["annee"] >= R["N"]) or any(R["rows"][i]["total"] < R["rows"][i - 1]["total"] - 1e-9 for i in range(1, len(R["rows"]))):
     ko["monotonie"] = "effort nul dès N, loyers perçus croissants"
 
+# colonne « Départ » (1er mois, avant tout loyer de la SCPI en direct) : même effort que les pages 3, 4 et 6, distinct de la colonne « 1 an » (loyers directs de fin d'année 1)
+dep = R["depart"]
+if dep is None or dep["dir"] != 0 or round(dep["effort"]) != d["fin"]["effort"] or abs(dep["effort"] - (mens - dep["fin"])) > 1e-9:
+    ko["depart"] = (dep, "effort du 1er mois attendu (= effort du financement, loyers directs nuls)")
+elif not dep["effort"] > R["rows"][0]["effort"] > 0 or abs(dep["fin"] - R["rows"][0]["fin"]) > 1e-9:
+    ko["depart:an1"] = (dep["effort"], R["rows"][0]["effort"], "« Départ » > « 1 an » > 0 et même loyer financé attendus")
+svg = build.relais_chart(R)
+if svg.count(">Départ<") != 1 or ">1\u00a0an<" in svg:
+    ko["depart:axe"] = "étiquette « Départ » attendue une fois, « 1 an » omise"
+
 with tempfile.TemporaryDirectory() as tmp:
     # page présente par défaut (champ absent) avec financement retenu
     c0 = copy.deepcopy(c); c0.pop("page_relais")
@@ -74,6 +84,8 @@ with tempfile.TemporaryDirectory() as tmp:
     ds = model.prepare(cs, version="29/11/2026"); Rs = model.relais(ds)
     if Rs["N"] is not None or any(r["dir"] != 0 for r in Rs["rows"]) or not Rs["rows"][0]["effort"] > Rs["rows"][-1]["effort"] > 0:
         ko["sans_direct"] = (Rs["N"], Rs["rows"][0]["effort"], Rs["rows"][-1]["effort"])
+    if Rs["depart"] is not None or ">Départ<" in build.relais_chart(Rs):
+        ko["sans_direct:depart"] = "pas de colonne « Départ » sans loyer direct en année 1 (identique à « 1 an »)"
     res, err = texte_pdf(cs, tmp, "sans_direct")
     if err or "Pas avant la fin" not in res[1]:
         ko["sans_direct:pdf"] = err or "texte « Pas avant la fin » absent"
@@ -82,6 +94,8 @@ with tempfile.TemporaryDirectory() as tmp:
     Rr = model.relais(model.prepare(cr, version="29/11/2026"))
     if any(r["dir"] != 0 for r in Rr["rows"]) or Rr["N"] is not None:
         ko["reinvestissement_total"] = (Rr["N"], "aucun loyer direct perçu attendu")
+    if Rr["depart"] is not None:
+        ko["reinvestissement_total:depart"] = "pas de colonne « Départ » quand les loyers directs sont réinvestis en totalité"
 
 # validation gen.py
 def erreurs(modif):

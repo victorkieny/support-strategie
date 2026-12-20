@@ -1,6 +1,6 @@
 """Page « relais » : un montant d'effort restant (€/mois) au-dessus de chaque colonne, de l'année 1 à l'année précédant N (plus de libellé « Effort X € » unique).
 Contrôles sur le graphique SVG (build.relais_chart) : les montants arrondis de model.relais(d) (effort > 0) apparaissent en texte « effort » (couleur sable),
-dans l'ordre des années, un par colonne ; aucun montant pour N et après ; l'ancien libellé « Effort X € » a disparu ; cas sans N (financement sans SCPI en direct) :
+dans l'ordre (colonne « Départ » puis années), un par colonne ; aucun montant pour N et après ; l'ancien libellé « Effort X € » a disparu ; cas sans N (financement sans SCPI en direct) :
 un montant par année et l'étiquette de la mensualité relevée au-dessus des montants. Et le PDF généré du modèle de référence contient bien ces montants.
 Usage : python3 tests/test_relais_effort_par_annee.py"""
 import re, tempfile
@@ -18,12 +18,12 @@ def montants_svg(svg):
 def verifier(nom, c):
     d = model.prepare(c)
     R = model.relais(d)
-    attendu = [str(round(r["effort"])) for r in R["rows"] if round(r["effort"]) > 0]
+    attendu = [str(round(r["effort"])) for r in ([R["depart"]] if R.get("depart") else []) + R["rows"] if round(r["effort"]) > 0]    # « Départ » (1er mois) d'abord
     svg = build.relais_chart(R)
     if montants_svg(svg) != attendu:
         ko[nom] = f"montants {montants_svg(svg)} ≠ {attendu}"
-    if R["N"] and len(attendu) != R["N"] - 1:
-        ko[nom + " N"] = f"{len(attendu)} montants attendus avant N={R['N']}"
+    if R["N"] and len(attendu) != R["N"] - 1 + (1 if R.get("depart") else 0):
+        ko[nom + " N"] = f"{len(attendu)} montants attendus avant N={R['N']} (« Départ » compris)"
     if not R["N"] and len(attendu) != len(R["rows"]):
         ko[nom + " sans N"] = "un montant par année attendu"
     if re.search(r"Effort\s+\d", re.sub(r"<[^>]+>", " ", svg)):
