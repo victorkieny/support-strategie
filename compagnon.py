@@ -61,14 +61,21 @@ def _montants(env):
     return " ; ".join(parts)
 
 
+def cles_deja_en_place(c):
+    """Enveloppes déjà en place avant le RDV (parmi per, av, scpi), dans l'ordre d'affichage ; liste vide si néant. Partagé avec deck.py."""
+    mep = c.get("mise_en_place") or {}
+    if mep.get("signe"):
+        return [k for k, _ in ENVELOPPES if k in mep["signe"]]
+    if mep.get("deja_souscrit") is not None:
+        return [k for k, _ in ENVELOPPES if c[k]["initial"] + c[k]["mensuel"] > 0]
+    return []
+
+
 def _deja_en_place(c):
     mep = c.get("mise_en_place") or {}
     lignes = []
-    if mep.get("signe"):
-        cles = [k for k, _ in ENVELOPPES if k in mep["signe"]]
-    elif mep.get("deja_souscrit") is not None:
-        cles = [k for k, _ in ENVELOPPES if c[k]["initial"] + c[k]["mensuel"] > 0]
-    else:
+    cles = cles_deja_en_place(c)
+    if not cles:
         return ["- Déjà en place avant ce RDV: néant"]
     noms = dict(ENVELOPPES)
     lignes.append("- Déjà en place avant ce RDV:")
