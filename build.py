@@ -1070,14 +1070,14 @@ def page7(d):
     px = [marge + k * (W - 2 * marge) / (n_et - 1) for k in range(n_et)]
     x1, xa = px[0], px[1:]
     nodes.append((x1, ys, 1, C["text"], "Validation", "de la stratégie<br>et des montants"))
-    top = [(C["sage"], "SCPI en direct", f"{eur(d['scpi']['initial'])}<br>+ {num(d['scpi']['mensuel'])}\u00a0€/mois")] if d["has_sd"] else []
+    top = [(C["sage"], "SCPI en direct", f"{eur(d['scpi']['initial'])} + {num(d['scpi']['mensuel'])}\u00a0€/mois")] if d["has_sd"] else []
     if hp:
-        top.append((C["blue"], "PER", f"{eur(d['per']['initial'])}<br>+ {num(d['per']['mensuel'])}\u00a0€/mois<br><b style='color:{C['blue']}'>{per_quand(d)}</b>"))
+        top.append((C["blue"], "PER", f"{eur(d['per']['initial'])} + {num(d['per']['mensuel'])}\u00a0€/mois<br><b style='color:{C['blue']}'>{per_quand(d)}</b>"))
     if av_on and not split:
-        top.append((C["gold"], "Assurance-vie", f"{eur(d['av']['initial'])}<br>+ {num(d['av']['mensuel'])}\u00a0€/mois"))
+        top.append((C["gold"], "Assurance-vie", f"{eur(d['av']['initial'])} + {num(d['av']['mensuel'])}\u00a0€/mois"))
     tkeys = (["scpi"] if d["has_sd"] else []) + (["per"] if hp else []) + (["av"] if av_on else [])
     if ds:    # souscriptions déjà faites : mention « Signé » sous chaque enveloppe
-        top = [(c_, t1_, t2_.replace("<br>+ 0\u00a0€/mois", "") + f"<br><b style='color:#86a08a'>✓ Signé</b>") for c_, t1_, t2_ in top]
+        top = [(c_, t1_, t2_.replace(" + 0\u00a0€/mois", "") + f"<br><b style='color:#86a08a'>✓ Signé</b>") for c_, t1_, t2_ in top]
     elif d.get("signe"):    # signature par enveloppe (mise_en_place.signe) : « ✓ Signé » seulement sous les enveloppes listées, pas d'étape finale
         top = [(c_, t1_, t2_ + (f"<br><b style='color:#86a08a'>✓ Signé</b>" if k_ in d["signe"] else "")) for (c_, t1_, t2_), k_ in zip(top, tkeys)]
     n_top = len(top)
@@ -1085,7 +1085,7 @@ def page7(d):
         nodes.append((xa[i_t], ys if split else 40, 2 + i_t, col_t, t1_t, t2_t))
     if split:    # deux étapes de même rang, l'une au-dessus de l'autre : un contrat chacune
         for (y_c, k_c) in zip((40, YB), d["av_contrats"]):
-            nodes.append((xa[n_top], y_c, 2 + n_top, C["gold"], f"Assurance-vie<br>{k_c['nom']}", f"{eur(k_c['initial'])}<br>+ {num(k_c['mensuel'])}\u00a0€/mois"))
+            nodes.append((xa[n_top], y_c, 2 + n_top, C["gold"], f"Assurance-vie<br>{k_c['nom']}", f"{eur(k_c['initial'])} + {num(k_c['mensuel'])}\u00a0€/mois"))
     if ds:    # étape finale : mise en place des versements mensuels
         nodes.append((xa[n_top], 40, 2 + n_top, C["tan"], "Versements mensuels", f"{ds.get('montant', 'montants à définir')}<br><b style='color:{C['tan']}'>{ds.get('date', '')}</b>"))
     if hf:
@@ -1136,7 +1136,7 @@ def page7(d):
     frise = f'<div style="position:relative;width:{W}px;height:{YB + 74 if (hf or split) else 150}px">{svg}'
     for x, y, n, col, t1, t2 in nodes:
         top = y + 26 if n != 1 else y + 26
-        frise += f'<div style="position:absolute;left:{x-72}px;top:{top}px;width:144px;text-align:center"><div style="font-size:12px;font-weight:600">{t1}</div><div style="font-size:9.5px;color:var(--muted);line-height:1.45;margin-top:3px">{t2}</div></div>'
+        frise += f'<div style="position:absolute;left:{x-72}px;top:{top}px;width:144px;text-align:center"><div style="font-size:12px;font-weight:600">{t1}</div><div style="font-size:9.5px;color:var(--muted);line-height:1.45;margin-top:3px;white-space:nowrap">{t2}</div></div>'
     frise += "</div>"
     an_rdv = d["date_rdv"].split()[-1]
     if hp and d["per"].get("annee_versement"):      # PER versé une année donnée (TEXTE VALIDÉ par Victor le 17/12/2026)
