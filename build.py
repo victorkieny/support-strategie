@@ -903,13 +903,17 @@ def relais_chart(R):
     X0, X1, Y0, Y1 = L, W - 14, H - B, T
     D = len(rows)
     off = 1.4 if dep else 0                                  # colonne « Départ » (1er mois) : une colonne + un intervalle avant l'année 1
-    ymax = max([mens] + [r["total"] for r in rows] + ([dep["total"]] if dep else [])) * 1.10
+    ymax = max([mens] + [r["produit"] for r in rows] + ([dep["produit"]] if dep else [])) * 1.10
     X = lambda t: X0 + t / (D + off) * (X1 - X0)             # t en largeurs de colonne ; année y = intervalle [off+y-1, off+y], « Départ » = [0, 1]
     Y = lambda v: Y0 - v / ymax * (Y0 - Y1)
     t = lambda x, y, s, col=C["text"], sz=11, w=600, a="middle": f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="{a}" fill="{col}" font-size="{sz}" font-weight="{w}" font-family="Inter">{s}</text>'
     out = f'<line x1="{X0}" y1="{Y0}" x2="{X1}" y2="{Y0}" stroke="{C["line"]}"/>'
     hsd = any(r["dir"] > 0.0001 for r in rows)
-    leg = [(C["lev"], "Loyers de la SCPI en financement")] + ([(C["sage"], "Loyers de la SCPI en direct")] if hsd else []) + [(C["tan"], "Effort restant (€/mois)"), ("mens", "Mensualité du financement")]
+    hre = any(r["reinv"] > 0.0001 for r in rows)             # loyers réinvestis (produits, non perçus) : couche hachurée au-dessus des loyers perçus
+    leg = ([(C["lev"], "Loyers de la SCPI en financement")] + ([(C["sage"], "Loyers de la SCPI en direct")] if hsd else [])
+           + ([("hach", "Loyers réinvestis (non perçus)")] if hre else []) + [(C["tan"], "Effort restant (€/mois)"), ("mens", "Mensualité du financement")])
+    out = (f'<defs><pattern id="hreinv" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
+           f'<rect width="5" height="5" fill="{C["sage"]}" fill-opacity=".14"/><line x1="0" y1="0" x2="0" y2="5" stroke="{C["sage"]}" stroke-width="2" stroke-opacity=".85"/></pattern></defs>') + out
     x, ly = X0, 4
     for col, lab in leg:
         larg = 16 + len(lab) * 6.1
@@ -917,6 +921,8 @@ def relais_chart(R):
             x, ly = X0, ly + 18
         if col == "mens":
             out += f'<line x1="{x}" y1="{ly+5}" x2="{x+10}" y2="{ly+5}" stroke="{C["text"]}" stroke-width="2" stroke-dasharray="4 2"/>'
+        elif col == "hach":
+            out += f'<rect x="{x}" y="{ly}" width="10" height="10" rx="2" fill="url(#hreinv)" stroke="{C["sage"]}" stroke-width=".8"/>'
         else:
             out += f'<rect x="{x}" y="{ly}" width="10" height="10" rx="2" fill="{col}" fill-opacity="{.45 if col == C["tan"] else .9}"/>'
         out += t(x + 16, ly + 9, lab, C["text"], 10.5, 600, "start")
@@ -930,13 +936,17 @@ def relais_chart(R):
             out += f'<rect x="{xa:.1f}" y="{Y(r["total"]):.1f}" width="{xb - xa + .4:.1f}" height="{h_tot - h_fin:.1f}" fill="{C["sage"]}" fill-opacity=".9"/>'
         if r["total"] < mens:
             out += f'<rect x="{xa:.1f}" y="{ym:.1f}" width="{xb - xa + .4:.1f}" height="{Y(r["total"]) - ym:.1f}" fill="{C["tan"]}" fill-opacity=".38"/>'
+        if r["reinv"] > 0.0001:                              # loyers réinvestis : empilés sur les loyers perçus (au-dessus de la mensualité tant qu'elle n'est pas couverte)
+            base = max(r["total"], mens)
+            out += f'<rect x="{xa:.1f}" y="{Y(base + r["reinv"]):.1f}" width="{xb - xa + .4:.1f}" height="{Y(base) - Y(base + r["reinv"]):.1f}" fill="url(#hreinv)"/>'
     out += f'<line x1="{X0}" y1="{ym:.1f}" x2="{X1}" y2="{ym:.1f}" stroke="{C["text"]}" stroke-width="1.6" stroke-dasharray="5 3"/>'
     efforts = [(r, xa, xb) for r, xa, xb in cols if round(r["effort"]) > 0]    # colonnes où il reste un effort (« Départ » et années avant N) : un montant au-dessus de chaque colonne (€/mois)
-    out += t(X1, ym - (20 if (efforts and efforts[-1][0] is rows[-1]) else 7), f"Mensualité {eur(round(mens))}", C["text"], 11, 700, "end")
+    halo = lambda x: x.replace("<text ", f'<text stroke="{C["card"]}" stroke-width="3" stroke-linejoin="round" paint-order="stroke" ', 1)    # lisible sur la couche hachurée
+    out += halo(t(X1, ym - (20 if (efforts and efforts[-1][0] is rows[-1]) else 7), f"Mensualité {eur(round(mens))}", C["text"], 11, 700, "end"))
     rD = rows[-1]
     for r, xa, xb in efforts:
-        out += t((xa + xb) / 2, ym - 6, f"{round(r['effort'])}", C["tan"], 9.5 if D > 20 else 10.5, 700)
-    out += t(X1, Y(rD["total"]) - 8, eur(round(rD["total"])), C["text"], 11, 700, "end")
+        out += halo(t((xa + xb) / 2, ym - 6, f"{round(r['effort'])}", C["tan"], 9.5 if D > 20 else 10.5, 700))
+    out += t(X1, Y(max(rD["total"], mens) + rD["reinv"]) - 8, eur(round(rD["produit"])), C["text"], 11, 700, "end")
     if N:                                                    # colonne de l'année N : première année où les loyers couvrent la mensualité
         xa, xb = X(off + N - 1), X(off + N)
         out += f'<rect x="{xa:.1f}" y="{Y(rows[N - 1]["total"]):.1f}" width="{xb - xa:.1f}" height="{Y0 - Y(rows[N - 1]["total"]):.1f}" fill="none" stroke="{C["text"]}" stroke-width="1.8"/>'
@@ -948,6 +958,25 @@ def relais_chart(R):
             continue
         out += t(X(off + y - 0.5), Y0 + 16, f"{y}\u00a0{'an' if y == 1 else 'ans'}", C["muted"], 10.5)
     return f'<svg width="{W}" height="{H}" viewBox="0 0 {W} {H}" shape-rendering="crispEdges">{out}</svg>'
+
+
+def encart_relais(d, N):
+    """Encart sous le graphique (décision du 21/12/2026) : ce montant est ce que produisent les parts tant qu'elles sont détenues ; usage des loyers de la SCPI en direct
+    selon le choix du dossier (perçus / perçus puis réinvestis / tous réinvestis). Texte validé par Victor le 21/12/2026. Sans SCPI en direct : aucun choix à expliquer, pas d'encart."""
+    if not d["has_sd"]:
+        return ""
+    if d["reinv"]:
+        direct = "Ceux de ta SCPI en direct sont réinvestis en totalité, selon le choix retenu dans ce document&nbsp;: ils ne te sont pas versés."
+    elif d["reinv_apres"] and N:
+        direct = (f"Ceux de ta SCPI en direct te sont versés jusqu’à la {N}<sup>e</sup>&nbsp;année, puis, selon le choix retenu dans ce document, "
+                  "ils sont réinvestis&nbsp;: ils font croître ton capital et tes loyers futurs.")
+    else:
+        direct = "Ceux de ta SCPI en direct te sont versés chaque mois, selon le choix retenu dans ce document."
+    txt = ("Ce montant est ce que produisent chaque mois tes parts de SCPI&nbsp;: tant que tu les détiens, elles continuent de produire des loyers, sans date de fin. "
+           "Pendant le financement, les loyers de la SCPI en financement servent à rembourser la mensualité. " + direct
+           + " Tu peux choisir de percevoir ces loyers ou de les réinvestir.")
+    return (f'<div class="card" style="margin-top:14px;padding:14px 18px"><div class="lbl" style="color:var(--gold);margin:0 0 6px">Ce que produisent tes SCPI</div>'
+            f'<p class="lead" style="font-size:12.5px;line-height:1.55;margin:0">{txt}</p></div>')
 
 
 def page_relais(d):
@@ -970,13 +999,14 @@ def page_relais(d):
         return f'<div class="card" style="padding:14px 16px"><div class="lbl" style="color:{col}">{lbl}</div><div style="{num_st}">{val}</div><div class="note" style="margin-top:4px">{sub}</div></div>'
     kpis = ('<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:28px">'
             + kpi("Loyers perçus = mensualité du financement", k2v, k2s, C["lev"])
-            + kpi(f"Loyers perçus dans {D} ans", f"{eur(round(rows[-1]['total']))}/mois", "au terme du financement", C["sage"]) + "</div>")
+            + kpi(f"Loyers produits dans {D} ans", f"{eur(round(rows[-1]['produit']))}/mois", "au terme du financement", C["sage"]) + "</div>")
     inner = f"""
 <h2 style="font-size:41px;line-height:1.04;text-wrap:balance">Quand tes loyers prennent le relais.</h2>
 <p class="lead">{lead}</p>
 <div class="rule"></div>
 {kpis}
 <div class="card" style="margin-top:20px;padding:16px 14px 6px"><div class="lbl" style="color:var(--gold);margin:0 0 8px 6px">Ta mensualité face à tes loyers, mois par mois</div>{relais_chart(R)}</div>
+{encart_relais(d, N)}
 """
     return shell(6, 2, inner, d)
 

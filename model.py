@@ -223,10 +223,17 @@ def relais(d):
     ini, men = (0, 0) if d["reinv"] else (d["scpi"]["initial"], d["scpi"]["mensuel"])
     r = run_direct_leg(d, f["duree"], ini, men, bool(d["reinv_apres"]))
     mens = f["mensualite_exacte"]
+    # Loyers réinvestis (produits mais non perçus), affichés au-dessus des loyers perçus (décision du 21/12/2026 : le client voit tout ce que ses SCPI génèrent).
+    # Option « après autofinancement » : poche B du simulateur (rev_reinv_mois) ; réinvestissement total : loyers du capital de la SCPI en direct (projection.html,
+    # même série que la page 5) ; sinon aucun. Ils ne couvrent pas la mensualité : total, effort et N ne les comptent pas.
+    reinv = {}
+    if d["reinv"]:
+        reinv = {y: v["reinv_mois"] for y, v in simulate(d, (f["duree"],))["series"].items()}
     rows = []
     for a in r["annees"][:f["duree"]]:
         tot = a["loyer_mois"] + a["rev_dist_mois"]
-        rows.append(dict(annee=a["annee"], fin=a["loyer_mois"], dir=a["rev_dist_mois"], total=tot,
+        ri = reinv.get(a["annee"], 0.0) if d["reinv"] else (a["rev_reinv_mois"] or 0.0)
+        rows.append(dict(annee=a["annee"], fin=a["loyer_mois"], dir=a["rev_dist_mois"], total=tot, reinv=ri, produit=tot + ri,
                          effort=max(mens - tot, 0.0), effort_fin=max(mens - a["loyer_mois"], 0.0)))
     # Colonne « Départ » (1er mois du financement, avant tout loyer de la SCPI en direct) : sans elle, la colonne « 1 an » reprend le loyer
     # de la SCPI en direct calculé sur le capital de FIN d'année 1 (convention du simulateur) et ne retrouve pas l'effort du 1er mois (pages 3, 4, 6).
@@ -235,7 +242,7 @@ def relais(d):
     depart = None
     if rows and rows[0]["dir"] > 0.0001:
         loy1 = r["loyer_mois1"]
-        depart = dict(annee=0, fin=loy1, dir=0.0, total=loy1, effort=max(mens - loy1, 0.0), effort_fin=max(mens - loy1, 0.0))
+        depart = dict(annee=0, fin=loy1, dir=0.0, total=loy1, reinv=0.0, produit=loy1, effort=max(mens - loy1, 0.0), effort_fin=max(mens - loy1, 0.0))
     return dict(mens=mens, rows=rows, N=r["annee_autofinancement"], depart=depart)
 
 
